@@ -18,8 +18,8 @@ import { FloatingControls } from "@/components/FloatingControls";
 export default function HomePage() {
   return (
     <>
+      <SheetHeader />
       <div className="wrap">
-        <SheetHeader />
         <Hero />
       </div>
 

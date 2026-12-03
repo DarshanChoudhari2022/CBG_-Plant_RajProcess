@@ -16,7 +16,7 @@ export function SheetHeader() {
 
   return (
     <header className="sheet">
-      <div className="sheetTop">
+      <div className="wrap sheetTop">
         <a
           className="logoBadge"
           href="https://www.rajprocess.com"
@@ -39,36 +39,13 @@ export function SheetHeader() {
               className={item.href === "#contact" ? "navCta" : undefined}
               onClick={(e) => {
                 e.preventDefault();
-                scrollTo(item.href, { duration: 0.85 });
+                scrollTo(item.href, { duration: 0.75, offset: -72 });
               }}
             >
               {item.label}
             </a>
           ))}
         </nav>
-      </div>
-
-      <div className="colorLegend" aria-label="Process color coding">
-        <span>
-          <i style={{ background: "var(--methane)" }} />
-          CBG / Methane
-        </span>
-        <span>
-          <i style={{ background: "var(--napier)" }} />
-          Napier Crop
-        </span>
-        <span>
-          <i style={{ background: "var(--feed)" }} />
-          Feedstock
-        </span>
-        <span>
-          <i style={{ background: "var(--soil)" }} />
-          Digestate / FOM
-        </span>
-        <span>
-          <i style={{ background: "var(--sulfur)" }} />
-          H&#x2082;S / Redox
-        </span>
       </div>
     </header>
   );
