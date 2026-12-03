@@ -46,8 +46,8 @@ export function StudioEnvironment({
         intensity={1.35}
         color="#fff3de"
         castShadow
-        shadow-mapSize-width={lite ? 2048 : 4096}
-        shadow-mapSize-height={lite ? 2048 : 4096}
+        shadow-mapSize-width={lite ? 1024 : 2048}
+        shadow-mapSize-height={lite ? 1024 : 2048}
         shadow-camera-left={-shadowBounds}
         shadow-camera-right={shadowBounds}
         shadow-camera-top={shadowBounds}
@@ -64,7 +64,7 @@ export function StudioEnvironment({
       />
 
       {!lite && (
-        <EffectComposer multisampling={4}>
+        <EffectComposer multisampling={0}>
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
           <Vignette eskil={false} offset={0.28} darkness={0.18} />
         </EffectComposer>

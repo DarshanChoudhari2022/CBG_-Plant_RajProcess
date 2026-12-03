@@ -98,7 +98,7 @@ export function WorldHorizon({ innerRadius = 56 }: { innerRadius?: number }) {
 
   // 2. Realistic GLB trees placed along field boundaries & rolling hills
   const treeClones = useMemo(() => {
-    const count = lite ? 28 : 54;
+    const count = lite ? 14 : 28;
     const items: { obj: THREE.Object3D; phase: number; baseRotY: number }[] = [];
     for (let i = 0; i < count; i++) {
       const a = (i / count) * PI * 2 + (hash2(i, 1) - 0.5) * 0.1;
@@ -118,7 +118,7 @@ export function WorldHorizon({ innerRadius = 56 }: { innerRadius?: number }) {
       clone.scale.setScalar(s);
       clone.traverse((child) => {
         if (child instanceof THREE.Mesh) {
-          child.castShadow = !lite;
+          child.castShadow = false;
           child.receiveShadow = true;
         }
       });
