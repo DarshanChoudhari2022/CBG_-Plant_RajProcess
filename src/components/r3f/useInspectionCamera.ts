@@ -9,13 +9,13 @@ export function useInspectionCamera(inspecting: boolean) {
   const { camera, gl } = useThree();
   const orbit = useRef<OrbitControls | null>(null);
   const pivot = useRef(new Vector3());
-  const spinEnabled = useRef(true);
+  const spinEnabled = useRef(false);
   const returning = useRef({ start: -Infinity, from: new Spherical(), to: new Spherical(), offset: new Vector3() });
 
   useEffect(() => {
     const onSpinToggle = (event: Event) => {
       const detail = (event as CustomEvent<{ spinning: boolean }>).detail;
-      spinEnabled.current = detail?.spinning ?? true;
+      spinEnabled.current = detail?.spinning ?? false;
       if (orbit.current) {
         orbit.current.autoRotate = spinEnabled.current;
       }
@@ -42,7 +42,7 @@ export function useInspectionCamera(inspecting: boolean) {
     controls.update();
     orbit.current = controls;
     canvas.tabIndex = 0;
-    canvas.setAttribute("aria-label", "Continuous 360 degree view. Drag or use arrow keys to rotate. Escape returns to guided view.");
+    canvas.setAttribute("aria-label", "360 degree view. Drag or use arrow keys to rotate. Escape returns to guided view.");
     canvas.focus({ preventScroll: true });
     const turn = (event: KeyboardEvent) => {
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;

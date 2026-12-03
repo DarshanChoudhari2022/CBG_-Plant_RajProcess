@@ -3,14 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useSmoothScroll } from "./SmoothScrollProvider";
 
-export function InspectionToggle({ active, onChange }: {
+export function InspectionToggle({ active, onChange, compact = false }: {
   active: boolean;
   onChange: (value: boolean) => void;
+  compact?: boolean;
 }) {
   const { lenis } = useSmoothScroll();
   const rootRef = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const [spinning, setSpinning] = useState(true);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [spinning, setSpinning] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [rotated, setRotated] = useState(false);
   const [touring, setTouring] = useState(false);
@@ -47,8 +50,8 @@ export function InspectionToggle({ active, onChange }: {
       const next = Boolean(detail?.touring);
       touringRef.current = next;
       setTouring(next);
-      if (next && !activeRef.current) {
-        setSpinning(true);
+      if (next && !activeRef.current && !compact) {
+        setSpinning(false);
         onChangeRef.current(true);
       }
     };
@@ -58,7 +61,26 @@ export function InspectionToggle({ active, onChange }: {
       document.removeEventListener("fullscreenchange", onFsChange);
       window.removeEventListener("raj:tour-state", onTourState);
     };
-  }, []);
+  }, [compact]);
+
+  useEffect(() => {
+    if (!toolsOpen) return;
+    const outside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setToolsOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setToolsOpen(false);
+        menuButton.current?.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [toolsOpen]);
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("raj:360-spin", { detail: { spinning } }));
@@ -166,7 +188,9 @@ export function InspectionToggle({ active, onChange }: {
   };
 
   return (
-    <div className="inspectionTools" ref={rootRef}>
+    <div className="inspectionTools" ref={rootRef} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setToolsOpen(false);
+    }}>
       <div className="inspectionRow">
         <button
           ref={button}
@@ -179,7 +203,7 @@ export function InspectionToggle({ active, onChange }: {
               if (!touringRef.current) {
                 lenis?.scrollTo(window.scrollY, { immediate: true });
               }
-              setSpinning(true);
+              setSpinning(false);
             }
             onChange(!active);
           }}
@@ -189,9 +213,12 @@ export function InspectionToggle({ active, onChange }: {
             <ellipse cx="12" cy="12" rx="9" ry="3.5" />
             <path d="M12 3a9 9 0 0 1 0 18" />
           </svg>
-          <span>{active ? (isFullscreen ? "Exit 360°" : "Exit 360°") : (isFullscreen ? "360°" : "Explore in 360°")}</span>
+          <span>{active ? "Exit 360°" : compact || isFullscreen ? "360° view" : "Explore in 360°"}</span>
         </button>
-
+        {compact && <button type="button" ref={menuButton} aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>
+          View tools <span aria-hidden="true">⌄</span>
+        </button>}
+        <div className={compact ? "plantToolMenu" : "inspectionActions"} hidden={compact && !toolsOpen}>
         {active && (
           <button
             type="button"
@@ -219,7 +246,7 @@ export function InspectionToggle({ active, onChange }: {
           </button>
         )}
 
-        {(isFullscreen || active) && (
+        {(compact || isFullscreen || active) && (
           <button
             type="button"
             className={touring ? "isActive" : undefined}
@@ -246,7 +273,7 @@ export function InspectionToggle({ active, onChange }: {
           </button>
         )}
 
-        {(isFullscreen || active || touring) && (
+        {(compact || isFullscreen || active || touring) && (
           <button
             type="button"
             title="Cycle tour & simulation speed"
@@ -293,10 +320,11 @@ export function InspectionToggle({ active, onChange }: {
             </>
           )}
         </button>
+        </div>
       </div>
       {active && !isFullscreen && (
         <span className="inspectionHint">
-          Continuous 360° orbit · drag to steer · scroll to zoom
+          Drag to choose your angle · pinch or scroll to zoom
         </span>
       )}
     </div>
