@@ -457,8 +457,8 @@ footer{font-family:var(--f-mono);font-size:11px;color:var(--muted);padding-block
 .wa:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.22)}
 .wa svg{width:24px;height:24px;flex:none}
 .wa span{display:none}
-.hvBuy{margin-top:auto;display:flex;justify-content:center;align-items:center;gap:8px;background:var(--acc,var(--napier));color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:10px 14px;border:0;font:inherit;font-weight:700;cursor:pointer}
-.hvOpt+.hvBuy{margin-top:auto}
+.hvBuy{margin-top:auto;display:flex;justify-content:center;align-items:center;gap:8px;width:100%;background:var(--acc,var(--napier));color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:10px 14px;border:0;font:inherit;font-weight:700;cursor:pointer}
+.hvCard .hvBuy{margin-top:auto !important}
 .hvCard .hvOpt:last-of-type{margin-bottom:14px}
 .hvBuy:hover{filter:brightness(1.08)}
 .hvMsg{font-size:13px;color:var(--muted);margin:8px 0 0;text-align:center}
