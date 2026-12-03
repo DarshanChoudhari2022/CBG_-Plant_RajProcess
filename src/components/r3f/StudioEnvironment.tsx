@@ -1,7 +1,7 @@
 "use client";
 
 import { Environment, Sky } from "@react-three/drei";
-import { EffectComposer, Bloom, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import { isLiteDevice } from "@/lib/threeKit";
 import { WorldHorizon } from "./WorldHorizon";
@@ -28,23 +28,23 @@ export function StudioEnvironment({
     <>
       <color attach="background" args={["#d7e8f0"]} />
       <fog attach="fog" args={[fogColor, Math.max(fogNear, 115), Math.max(fogFar, 300)]} />
-      {/* Physical Rayleigh/Mie atmospheric sky */}
+      {/* Physical Rayleigh/Mie atmospheric sky (balanced to prevent white horizon glare) */}
       <Sky
         distance={450000}
         sunPosition={sunPosition}
-        turbidity={5.5}
-        rayleigh={2.1}
-        mieCoefficient={0.0045}
-        mieDirectionalG={0.82}
+        turbidity={2.4}
+        rayleigh={1.15}
+        mieCoefficient={0.0018}
+        mieDirectionalG={0.72}
       />
       {/* Locally bundled outdoor HDR panorama, Spruit Sunrise by Poly Haven (CC0). */}
-      <Environment files="/images/spruit-sunrise-1k.hdr" environmentIntensity={0.85} />
+      <Environment files="/images/spruit-sunrise-1k.hdr" environmentIntensity={0.55} />
       <WorldHorizon innerRadius={shadowBounds > 45 ? 64 : 52} />
-      <hemisphereLight args={["#e6f3ff", "#6f624c", 0.62]} />
+      <hemisphereLight args={["#e6f3ff", "#6f624c", 0.42]} />
       <directionalLight
         position={sunPosition}
-        intensity={2.05}
-        color="#fff1d9"
+        intensity={1.35}
+        color="#fff3de"
         castShadow
         shadow-mapSize-width={lite ? 2048 : 4096}
         shadow-mapSize-height={lite ? 2048 : 4096}
@@ -59,20 +59,14 @@ export function StudioEnvironment({
       />
       <directionalLight
         position={[24, 14, -18]}
-        intensity={0.52}
+        intensity={0.35}
         color="#c6e4ff"
       />
 
       {!lite && (
         <EffectComposer multisampling={4}>
-          <Bloom
-            mipmapBlur
-            luminanceThreshold={0.94}
-            luminanceSmoothing={0.2}
-            intensity={0.12}
-          />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-          <Vignette eskil={false} offset={0.24} darkness={0.24} />
+          <Vignette eskil={false} offset={0.28} darkness={0.18} />
         </EffectComposer>
       )}
     </>
