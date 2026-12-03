@@ -342,6 +342,7 @@ export function HaritvamSection() {
                 </div>
                 <h3>{p.n}</h3>
                 <p className="what">{p.what}</p>
+                <div style={{ flex: "1 1 auto", marginBottom: "14px" }}>
                 {p.forms && (
                   <div className="hvOpt" data-k="form">
                     <span className="lab">Form</span>
@@ -372,9 +373,11 @@ export function HaritvamSection() {
                     </button>
                   ))}
                 </div>
+                </div>
                 <button
                   type="button"
                   className="hvBuy"
+                  style={{ marginTop: "auto" }}
                   onClick={() =>
                     setBuyMsg((prev) => ({ ...prev, [i]: true }))
                   }
