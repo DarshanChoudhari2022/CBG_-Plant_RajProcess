@@ -23,8 +23,7 @@ export function Hero() {
 
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: "power3.out", duration: 0.7 } });
-      tl.from(".eyebrow", { y: 14, opacity: 0, duration: 0.45 })
-        .from([l1Ref.current, l2Ref.current], { y: 24, opacity: 0, stagger: 0.1 }, "-=0.25")
+      tl.from([l1Ref.current, l2Ref.current], { y: 24, opacity: 0, stagger: 0.1 })
         .from(".lede", { y: 14, opacity: 0, duration: 0.5 }, "-=0.35")
         .from(portraitRef.current, { scale: 0.96, opacity: 0, duration: 0.75 }, "-=0.5")
         .from(".offer > *", { y: 14, opacity: 0, stagger: 0.06, duration: 0.5 }, "-=0.5")
@@ -69,7 +68,6 @@ export function Hero() {
   return (
     <header className="hero" ref={heroRef}>
       <div className="heroCopy">
-        <p className="eyebrow">Compressed biogas &middot; Turnkey plants</p>
         <h1>
           <span className="l l1" ref={l1Ref}>
             Grown in fields.

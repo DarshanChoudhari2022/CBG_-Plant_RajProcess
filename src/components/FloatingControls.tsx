@@ -6,6 +6,8 @@ import { useSmoothScroll } from "./SmoothScrollProvider";
 export function FloatingControls() {
   const [touring, setTouring] = useState(false);
   const [away, setAway] = useState(false);
+  const [inStage, setInStage] = useState(false);
+  const [rotateDismissed, setRotateDismissed] = useState(false);
   const touringRef = useRef(false);
   const speedRef = useRef(1);
   const { lenis, scrollTo } = useSmoothScroll();
@@ -48,11 +50,13 @@ export function FloatingControls() {
         entries.forEach((e) =>
           e.isIntersecting ? on.add(e.target) : on.delete(e.target)
         );
-        document.body.classList.toggle("inStage", on.size > 0);
+        const active = on.size > 0;
+        document.body.classList.toggle("inStage", active);
+        setInStage(active);
       },
       { threshold: 0.35 }
     );
-    document.querySelectorAll(".stage").forEach((s) => io.observe(s));
+    document.querySelectorAll(".stage, .feedsStage").forEach((s) => io.observe(s));
     return () => {
       io.disconnect();
       document.body.classList.remove("inStage");
@@ -160,6 +164,23 @@ export function FloatingControls() {
 
   return (
     <>
+      {inStage && !rotateDismissed && (
+        <div className="rotateHint" role="status" aria-live="polite">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <rect x="7" y="2" width="10" height="20" rx="2" />
+            <path d="M12 18h.01" />
+          </svg>
+          <span>Rotate phone to landscape for best 3D view</span>
+          <button
+            type="button"
+            aria-label="Dismiss rotate hint"
+            onClick={() => setRotateDismissed(true)}
+          >
+            &times;
+          </button>
+        </div>
+      )}
+
       <button
         type="button"
         className={`tour${away ? " away" : ""}`}
