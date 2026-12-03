@@ -14,6 +14,11 @@ import * as THREE from "three";
 import { brandTex, clamp, lerp, ss } from "@/lib/threeKit";
 import { createTerrainPBR } from "@/lib/pbrTextures";
 import { animateCutPulse3D, animateHudPop } from "@/lib/anime3d";
+import {
+  createSuspensionState,
+  sampleFarmSurface,
+  stepVehiclePhysics,
+} from "@/lib/vehiclePhysics";
 import { StudioEnvironment } from "./r3f/StudioEnvironment";
 import { useSmoothScroll } from "./SmoothScrollProvider";
 
@@ -138,6 +143,7 @@ function FarmWorld({
 }) {
   const { camera, size } = useThree();
   const placeCamera = useInspectionCamera(inspecting);
+  const suspRef = useRef(createSuspensionState());
 
   const soilPBR = useMemo(() => createTerrainPBR("soil", 12, 4), []);
 
@@ -445,29 +451,55 @@ function FarmWorld({
       }
       if (mode === "haul" && fillRef.current) {
         const hp = ss(clamp((p - 0.85) / 0.13));
+        // Exit left farm gate (x = -21.6), turn cleanly onto asphalt road center (z = 8.6), then drive to plant
         const pts: [number, number][] = [
           [X0 - 2.5, PAIRZ[3]],
-          [X0 - 4, 6.4],
-          [34, 6.4],
+          [-21.6, PAIRZ[3]],
+          [-21.6, 8.6],
+          [34, 8.6],
         ];
-        const L1 = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
-        const L2 = pts[2][0] - pts[1][0];
-        const d = hp * (L1 + L2);
-        let x: number, z: number, yaw: number;
-        if (d < L1) {
-          const u = d / L1;
-          x = lerp(pts[0][0], pts[1][0], u);
-          z = lerp(pts[0][1], pts[1][1], u);
-          yaw = -Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]);
-        } else {
-          x = pts[1][0] + (d - L1);
-          z = 6.4;
-          yaw = 0;
+        const segs: number[] = [];
+        let total = 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const len = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+          segs.push(len);
+          total += len;
+        }
+        let rem = hp * total;
+        let x = pts[0][0], z = pts[0][1], yaw = 0;
+        for (let i = 0; i < segs.length; i++) {
+          if (rem <= segs[i] || i === segs.length - 1) {
+            const u = clamp(rem / Math.max(0.001, segs[i]));
+            x = lerp(pts[i][0], pts[i + 1][0], u);
+            z = lerp(pts[i][1], pts[i + 1][1], u);
+            yaw = -Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]);
+            break;
+          }
+          rem -= segs[i];
         }
         rig.position.set(x, 0, z);
         rig.rotation.y = yaw;
         fillRef.current.scale.set(1.34, 0.53, 0.78);
         fillRef.current.position.y = 1.32;
+      }
+
+      // Apply real-time terrain-normal & rigid-body suspension physics to tractor + trailer rig
+      if (rig.visible) {
+        const surf = sampleFarmSurface(rig.position.x, rig.position.z, rig.rotation.y, (sx, sz) =>
+          hgt(sx, sz, stAt(sx))
+        );
+        const phys = stepVehiclePhysics(
+          suspRef.current,
+          rig.position.x,
+          rig.position.z,
+          rig.rotation.y,
+          dt,
+          state.clock.getElapsedTime(),
+          surf
+        );
+        rig.position.y = phys.yOffset;
+        rig.rotation.z = phys.pitch;
+        rig.rotation.x = phys.roll;
       }
 
       const px = rig.position.x;
@@ -586,20 +618,48 @@ function FarmWorld({
           envMapIntensity={0.22}
         />
       </mesh>
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[12, -0.15, 6.4]}
-        receiveShadow
-      >
-        <planeGeometry args={[90, 2.6]} />
-        <meshStandardMaterial
-          map={asphaltPBR.map}
-          normalMap={asphaltPBR.normalMap}
-          roughnessMap={asphaltPBR.roughnessMap}
-          roughness={0.88}
-          envMapIntensity={0.28}
-        />
-      </mesh>
+      {/* Asphalt Haul Road cleanly outside front bund (z = 8.6, width 3.4) + road markings & utility poles */}
+      <group>
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[8, -0.145, 8.6]}
+          receiveShadow
+        >
+          <planeGeometry args={[96, 3.4]} />
+          <meshStandardMaterial
+            map={asphaltPBR.map}
+            normalMap={asphaltPBR.normalMap}
+            roughnessMap={asphaltPBR.roughnessMap}
+            roughness={0.88}
+            envMapIntensity={0.28}
+          />
+        </mesh>
+        {/* Farm gate gravel apron connecting left plot exit to haul road */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-21.6, -0.148, 5.1]} receiveShadow>
+          <planeGeometry args={[4.0, 4.2]} />
+          <meshStandardMaterial color="#6e685f" roughness={0.95} envMapIntensity={0.2} />
+        </mesh>
+        {/* Dashed road center line */}
+        {Array.from({ length: 18 }).map((_, i) => (
+          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[-18 + i * 4.2, -0.14, 8.6]}>
+            <planeGeometry args={[1.9, 0.11]} />
+            <meshBasicMaterial color="#e5c86b" transparent opacity={0.85} />
+          </mesh>
+        ))}
+        {/* Roadside utility poles */}
+        {[-24, -10, 4, 18, 32].map((px) => (
+          <group key={px} position={[px, 0, 11.1]}>
+            <mesh position={[0, 2.7, 0]} castShadow>
+              <cylinderGeometry args={[0.09, 0.12, 5.8, 8]} />
+              <meshStandardMaterial color="#594633" roughness={0.92} />
+            </mesh>
+            <mesh position={[0, 5.3, 0]} castShadow>
+              <boxGeometry args={[0.12, 0.12, 1.3]} />
+              <meshStandardMaterial color="#42362a" roughness={0.9} />
+            </mesh>
+          </group>
+        ))}
+      </group>
 
       {/* Displaced Soil Field */}
       <mesh geometry={soilGeo} receiveShadow>
@@ -614,12 +674,12 @@ function FarmWorld({
         />
       </mesh>
 
-      {/* Raised Earthen Field Bunds (Medh), Perimeter Fence & Irrigation Channel */}
+      {/* Raised Earthen Field Bunds (Medh) with open farm gate on left, Fence & Irrigation Channel */}
       <group>
         {[
           [0, 0.14, -FW / 2 - 0.35, FL + 1.4, 0.28, 0.7],
           [0, 0.14, FW / 2 + 0.35, FL + 1.4, 0.28, 0.7],
-          [-FL / 2 - 0.35, 0.14, 0, 0.7, 0.28, FW + 0.7],
+          [-FL / 2 - 0.35, 0.14, -2.5, 0.7, 0.28, 7.6],
           [FL / 2 + 0.35, 0.14, 0, 0.7, 0.28, FW + 0.7],
         ].map(([bx, by, bz, bw, bh, bd], idx) => (
           <mesh key={idx} position={[bx, by, bz]} receiveShadow castShadow>

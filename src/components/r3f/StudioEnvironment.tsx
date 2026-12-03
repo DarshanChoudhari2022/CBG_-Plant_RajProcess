@@ -16,7 +16,7 @@ interface StudioEnvironmentProps {
 }
 
 export function StudioEnvironment({
-  sunPosition = [-18, 28, 22],
+  sunPosition = [-26, 17, 22],
   shadowBounds = 40,
   fogNear = 95,
   fogFar = 260,

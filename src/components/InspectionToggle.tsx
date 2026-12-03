@@ -14,6 +14,16 @@ export function InspectionToggle({ active, onChange }: {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [touring, setTouring] = useState(false);
   const touringRef = useRef(false);
+  const activeRef = useRef(active);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -24,6 +34,10 @@ export function InspectionToggle({ active, onChange }: {
       const next = Boolean(detail?.touring);
       touringRef.current = next;
       setTouring(next);
+      if (next && !activeRef.current) {
+        setSpinning(true);
+        onChangeRef.current(true);
+      }
     };
     document.addEventListener("fullscreenchange", onFsChange);
     window.addEventListener("raj:tour-state", onTourState);
