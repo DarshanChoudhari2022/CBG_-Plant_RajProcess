@@ -9,6 +9,10 @@ import React, {
   useCallback,
 } from "react";
 import Lenis from "lenis";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface SmoothScrollContextValue {
   lenis: Lenis | null;
@@ -43,25 +47,26 @@ export function SmoothScrollProvider({
     ).matches;
 
     const instance = new Lenis({
-      lerp: reduce ? 1 : 0.085,
+      lerp: reduce ? 1 : 0.16,
       smoothWheel: !reduce,
-      wheelMultiplier: 1,
-      touchMultiplier: 1.4,
+      wheelMultiplier: 1.25,
+      touchMultiplier: 1.5,
       autoRaf: false,
     });
 
     lenisRef.current = instance;
     setLenis(instance);
 
-    let rafId = 0;
-    function raf(time: number) {
-      instance.raf(time);
-      rafId = requestAnimationFrame(raf);
-    }
-    rafId = requestAnimationFrame(raf);
+    instance.on("scroll", ScrollTrigger.update);
+
+    const tick = (time: number) => {
+      instance.raf(time * 1000);
+    };
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      gsap.ticker.remove(tick);
       instance.destroy();
       lenisRef.current = null;
       setLenis(null);
@@ -77,7 +82,7 @@ export function SmoothScrollProvider({
       if (l) {
         l.scrollTo(target, {
           offset: options?.offset ?? 0,
-          duration: options?.duration ?? 1.1,
+          duration: options?.duration ?? 0.75,
           immediate: options?.immediate ?? false,
         });
       } else if (typeof target === "number") {

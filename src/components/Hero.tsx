@@ -2,55 +2,73 @@
 
 import Image from "next/image";
 import { useEffect, useRef } from "react";
-import { animateHeroEntrance } from "@/lib/anime3d";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useSmoothScroll } from "./SmoothScrollProvider";
+
+gsap.registerPlugin(ScrollTrigger);
 
 export function Hero() {
   const heroRef = useRef<HTMLElement>(null);
   const l1Ref = useRef<HTMLSpanElement>(null);
   const l2Ref = useRef<HTMLSpanElement>(null);
-  const { lenis, scrollTo } = useSmoothScroll();
+  const portraitRef = useRef<HTMLElement>(null);
+  const { scrollTo } = useSmoothScroll();
 
   useEffect(() => {
-    if (heroRef.current) {
-      animateHeroEntrance(heroRef.current);
-    }
-  }, []);
-
-  useEffect(() => {
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    const hero = heroRef.current;
+    if (!hero) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) return;
 
-    const update = (scrollY: number) => {
-      const hx = Math.min(scrollY, 600);
-      if (l1Ref.current) {
-        l1Ref.current.style.transform = `translateX(${-hx * 0.35}px)`;
-      }
-      if (l2Ref.current) {
-        l2Ref.current.style.transform = `translateX(${hx * 0.35}px)`;
-      }
-    };
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({ defaults: { ease: "power3.out", duration: 0.7 } });
+      tl.from(".eyebrow", { y: 14, opacity: 0, duration: 0.45 })
+        .from([l1Ref.current, l2Ref.current], { y: 24, opacity: 0, stagger: 0.1 }, "-=0.25")
+        .from(".lede", { y: 14, opacity: 0, duration: 0.5 }, "-=0.35")
+        .from(portraitRef.current, { scale: 0.96, opacity: 0, duration: 0.75 }, "-=0.5")
+        .from(".offer > *", { y: 14, opacity: 0, stagger: 0.06, duration: 0.5 }, "-=0.5")
+        .from(".cue", { y: 10, opacity: 0, duration: 0.4 }, "-=0.3");
 
-    if (lenis) {
-      update(lenis.scroll);
-      const onScroll = ({ scroll }: { scroll: number }) => update(scroll);
-      lenis.on("scroll", onScroll);
-      return () => {
-        lenis.off("scroll", onScroll);
-      };
-    }
+      // GPU-accelerated GSAP ScrollTrigger parallax
+      gsap.to(l1Ref.current, {
+        x: -110,
+        ease: "none",
+        scrollTrigger: {
+          trigger: hero,
+          start: "top top",
+          end: "bottom top",
+          scrub: 0.35,
+        },
+      });
+      gsap.to(l2Ref.current, {
+        x: 110,
+        ease: "none",
+        scrollTrigger: {
+          trigger: hero,
+          start: "top top",
+          end: "bottom top",
+          scrub: 0.35,
+        },
+      });
+      gsap.to(portraitRef.current, {
+        y: 28,
+        ease: "none",
+        scrollTrigger: {
+          trigger: hero,
+          start: "top top",
+          end: "bottom top",
+          scrub: 0.4,
+        },
+      });
+    }, hero);
 
-    const onNativeScroll = () => update(window.scrollY);
-    window.addEventListener("scroll", onNativeScroll, { passive: true });
-    update(window.scrollY);
-    return () => window.removeEventListener("scroll", onNativeScroll);
-  }, [lenis]);
+    return () => ctx.revert();
+  }, []);
 
   return (
     <header className="hero" ref={heroRef}>
-      <div>
+      <div className="heroCopy">
         <p className="eyebrow">Compressed biogas &middot; Turnkey plants</p>
         <h1>
           <span className="l l1" ref={l1Ref}>
@@ -73,8 +91,14 @@ export function Hero() {
           Scroll to grow the crop, then run the plant
         </div>
       </div>
-      <figure className="plantPortrait">
-        <Image src="/images/cbg-plant-photo.jpg" alt="Compressed biogas plant and process equipment" fill sizes="(max-width: 860px) 100vw, 50vw" priority />
+      <figure className="plantPortrait" ref={portraitRef}>
+        <Image
+          src="/images/cbg-plant-photo.jpg"
+          alt="Compressed biogas plant and process equipment"
+          fill
+          sizes="(max-width: 860px) 100vw, 48vw"
+          priority
+        />
       </figure>
       <div className="offer">
         <p className="oTag">Your CBG plant, by Raj Process</p>
@@ -100,7 +124,7 @@ export function Hero() {
             href="#services"
             onClick={(e) => {
               e.preventDefault();
-              scrollTo("#services", { duration: 1.2 });
+              scrollTo("#services", { duration: 0.85 });
             }}
           >
             See what we handle &rarr;
