@@ -693,8 +693,8 @@ export function FarmWorld({
         <group scale={0.78}>
           <Suspense fallback={null}><Tractor /></Suspense>
 
-          {/* Farmer */}
-          <group position={[-0.72, 0, 0]}>
+          {/* Farmer seated inside cab */}
+          <group position={[-0.64, -0.34, 0]}>
             <mesh position={[0, 1.76, 0]} castShadow>
               <boxGeometry args={[0.24, 0.36, 0.34]} />
               <meshStandardMaterial color="#f3efe4" roughness={0.85} />
