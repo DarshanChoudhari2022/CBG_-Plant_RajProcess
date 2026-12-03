@@ -9,20 +9,7 @@ export function useInspectionCamera(inspecting: boolean) {
   const { camera, gl } = useThree();
   const orbit = useRef<OrbitControls | null>(null);
   const pivot = useRef(new Vector3());
-  const spinEnabled = useRef(false);
   const returning = useRef({ start: -Infinity, from: new Spherical(), to: new Spherical(), offset: new Vector3() });
-
-  useEffect(() => {
-    const onSpinToggle = (event: Event) => {
-      const detail = (event as CustomEvent<{ spinning: boolean }>).detail;
-      spinEnabled.current = detail?.spinning ?? false;
-      if (orbit.current) {
-        orbit.current.autoRotate = spinEnabled.current;
-      }
-    };
-    window.addEventListener("raj:360-spin", onSpinToggle);
-    return () => window.removeEventListener("raj:360-spin", onSpinToggle);
-  }, []);
 
   useEffect(() => {
     if (!inspecting) return;
@@ -31,18 +18,17 @@ export function useInspectionCamera(inspecting: boolean) {
     controls.target.copy(pivot.current);
     controls.enablePan = false;
     controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
-    controls.autoRotate = spinEnabled.current;
-    controls.autoRotateSpeed = 1.15;
-    controls.rotateSpeed = 0.65;
-    controls.zoomSpeed = 0.7;
+    controls.dampingFactor = 0.08;
+    controls.autoRotate = false;
+    controls.rotateSpeed = 0.7;
+    controls.zoomSpeed = 0.75;
     controls.maxPolarAngle = Math.PI * 0.485;
     controls.minDistance = Math.max(2.5, camera.position.distanceTo(controls.target) * 0.35);
     controls.maxDistance = Math.min(72, camera.position.distanceTo(controls.target) * 2.2);
     controls.update();
     orbit.current = controls;
     canvas.tabIndex = 0;
-    canvas.setAttribute("aria-label", "360 degree view. Drag or use arrow keys to rotate. Escape returns to guided view.");
+    canvas.setAttribute("aria-label", "360 degree view. Drag or use arrow keys to choose your viewing angle. Escape returns to guided view.");
     canvas.focus({ preventScroll: true });
     const turn = (event: KeyboardEvent) => {
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
@@ -72,7 +58,7 @@ export function useInspectionCamera(inspecting: boolean) {
     pivot.current.copy(target);
     if (orbit.current) {
       orbit.current.target.lerp(target, 0.08);
-      orbit.current.autoRotate = spinEnabled.current;
+      orbit.current.autoRotate = false;
       orbit.current.update();
     } else {
       const transition = returning.current;

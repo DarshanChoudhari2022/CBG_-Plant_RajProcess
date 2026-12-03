@@ -13,7 +13,6 @@ export function InspectionToggle({ active, onChange, compact = false }: {
   const button = useRef<HTMLButtonElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [spinning, setSpinning] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [rotated, setRotated] = useState(false);
   const [touring, setTouring] = useState(false);
@@ -51,7 +50,6 @@ export function InspectionToggle({ active, onChange, compact = false }: {
       touringRef.current = next;
       setTouring(next);
       if (next && !activeRef.current && !compact) {
-        setSpinning(false);
         onChangeRef.current(true);
       }
     };
@@ -81,10 +79,6 @@ export function InspectionToggle({ active, onChange, compact = false }: {
       document.removeEventListener("keydown", escape);
     };
   }, [toolsOpen]);
-
-  useEffect(() => {
-    window.dispatchEvent(new CustomEvent("raj:360-spin", { detail: { spinning } }));
-  }, [spinning]);
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("raj:tour-speed", { detail: { speed } }));
@@ -199,11 +193,8 @@ export function InspectionToggle({ active, onChange, compact = false }: {
           aria-pressed={active}
           title={active ? "Exit 360° orbit" : "Explore in continuous 360°"}
           onClick={() => {
-            if (!active) {
-              if (!touringRef.current) {
-                lenis?.scrollTo(window.scrollY, { immediate: true });
-              }
-              setSpinning(false);
+            if (!active && !touringRef.current) {
+              lenis?.scrollTo(window.scrollY, { immediate: true });
             }
             onChange(!active);
           }}
@@ -219,33 +210,6 @@ export function InspectionToggle({ active, onChange, compact = false }: {
           View tools <span aria-hidden="true">⌄</span>
         </button>}
         <div className={compact ? "plantToolMenu" : "inspectionActions"} hidden={compact && !toolsOpen}>
-        {active && (
-          <button
-            type="button"
-            className={spinning ? "isActive" : undefined}
-            aria-pressed={spinning}
-            title={spinning ? "Pause continuous 360° spin" : "Resume continuous 360° spin"}
-            onClick={() => setSpinning((s) => !s)}
-          >
-            {spinning ? (
-              <>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <rect x="6" y="5" width="4" height="14" rx="1" />
-                  <rect x="14" y="5" width="4" height="14" rx="1" />
-                </svg>
-                <span>{isFullscreen ? "Pause" : "Pause 360°"}</span>
-              </>
-            ) : (
-              <>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-                <span>{isFullscreen ? "Spin" : "Spin 360°"}</span>
-              </>
-            )}
-          </button>
-        )}
-
         {(compact || isFullscreen || active) && (
           <button
             type="button"
