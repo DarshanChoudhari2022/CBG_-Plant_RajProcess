@@ -1,0 +1,40 @@
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { Vector3 } from "three";
+import { makeVehicle, useTractorModel } from "@/lib/sceneModels";
+
+export function Tractor({ distant = false }: { distant?: boolean }) {
+  const source = useTractorModel(distant);
+  const vehicle = useMemo(() => makeVehicle(source, 0.76), [source]);
+  const previous = useRef<Vector3 | null>(null);
+  const point = useRef(new Vector3());
+  const baseRotation = useRef({ x: 0, z: 0 });
+
+  useFrame(({ clock }, delta) => {
+    vehicle.model.getWorldPosition(point.current);
+    let speed = 0;
+    if (previous.current) {
+      const dist = point.current.distanceTo(previous.current);
+      vehicle.roll(dist);
+      speed = dist / Math.max(0.001, delta);
+      previous.current.copy(point.current);
+    } else {
+      previous.current = point.current.clone();
+    }
+
+    // Real-time suspension bounce and diesel engine vibration physics
+    const t = clock.getElapsedTime();
+    const moving = Math.min(1, speed * 0.45);
+    const targetBounceY = moving * Math.sin(t * 11.5) * 0.018 + Math.sin(t * 28) * 0.0025;
+    const targetPitch = moving * Math.sin(t * 8.2) * 0.014;
+    const targetRoll = moving * Math.cos(t * 6.4) * 0.016;
+
+    vehicle.model.position.y += (targetBounceY - vehicle.model.position.y) * Math.min(1, delta * 12);
+    baseRotation.current.x += (targetPitch - baseRotation.current.x) * Math.min(1, delta * 10);
+    baseRotation.current.z += (targetRoll - baseRotation.current.z) * Math.min(1, delta * 10);
+    vehicle.model.rotation.x = baseRotation.current.x;
+    vehicle.model.rotation.z = baseRotation.current.z;
+  });
+
+  return <primitive object={vehicle.model} />;
+}
