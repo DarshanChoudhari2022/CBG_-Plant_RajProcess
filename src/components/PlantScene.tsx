@@ -17,6 +17,11 @@ import {
   ss,
 } from "@/lib/threeKit";
 import { createTerrainPBR } from "@/lib/pbrTextures";
+import { makeVehicle, useTractorModel } from "@/lib/sceneModels";
+import {
+  createSuspensionState,
+  stepVehiclePhysics,
+} from "@/lib/vehiclePhysics";
 import {
   addBoltedManway,
   addCagedLadder,
@@ -164,6 +169,7 @@ function PlantWorld({
   const rootGroupRef = useRef<THREE.Group>(null);
   const digRef = useRef(digType);
   const gasRef = useRef(gasType);
+  const tractorSource = useTractorModel();
 
   useEffect(() => {
     digRef.current = digType;
@@ -1611,26 +1617,110 @@ function PlantWorld({
     tube(RC, 0.11, "#3f8f9a", root);
     const rcD = DUST(16, C.soil, 0.13);
 
-    /* 6 Field Use */
+    /* 6 Field Use — Realistic GLB Tractors, FOM Ballistic Granule Spreader & LFOM Boom Sprayer */
     tplane(15, 12, "soil", 4, -9, 0.03, 26, root);
     tplane(15, 12, "soil", 4, 9, 0.03, 26, root);
-    const trail = plane(1, 2.6, FOMC, -16, 0.045, 26, root);
-    const LOOP = new THREE.CatmullRomCurve3([
-      V3(4, 0.3, 20.6),
-      V3(-6, 0.3, 18.6),
-      V3(-20, 0.3, 14.5),
-      V3(-31, 0.3, 9.6),
-      V3(-35.8, 0.3, 1.8),
-    ]);
-    const loopD = BITS(14, C.napier, 0.32, 0.16, 0.32);
-    const T1 = tractor(root, C.feed);
-    box(1.6, 0.7, 1.3, C.soil, -2.1, 0.9, 0, T1.g);
-    const T2 = tractor(root, C.methane);
-    cyl(0.55, 0.55, 1.6, C.card, -2.1, 1.05, 0, T2.g, null, 14).rotation.z =
-      PI / 2;
-    box(0.15, 0.12, 8.8, C.ink, -3.0, 1.75, 0, T2.g);
-    const fomFly = DUST(30, FOMC, 0.09);
-    const mist = DUST(36, C.methane, 0.07, { transparent: true, opacity: 0.55 });
+
+    // Subtle wet soil moisture darkening behind LFOM boom sprayer
+    const wetTrail = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 8.6),
+      new THREE.MeshStandardMaterial({
+        color: "#1e160d",
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.45,
+        depthWrite: false,
+      })
+    );
+    wetTrail.rotation.x = -PI / 2;
+    wetTrail.position.set(2.5, 0.042, 26);
+    root.add(wetTrail);
+
+    // T1: Real GLB Tractor + Realistic FOM V-Hopper Manure Spreader with spinning beater drum
+    const T1Group = new THREE.Group();
+    root.add(T1Group);
+    const t1Veh = makeVehicle(tractorSource, 0.72);
+    T1Group.add(t1Veh.model);
+    const t1Susp = createSuspensionState();
+
+    // V-Hopper spreader trailer
+    const spreader = new THREE.Group();
+    spreader.position.set(-2.35, 0, 0);
+    T1Group.add(spreader);
+    box(2.1, 0.14, 1.5, C.ink, 0, 0.56, 0, spreader);
+    box(1.85, 0.72, 1.42, "#4a6234", 0, 0.98, 0, spreader);
+    box(1.72, 0.14, 1.3, FOMC, 0, 1.36, 0, spreader);
+    // Drawbar hitch
+    box(0.85, 0.08, 0.1, C.ink, 1.15, 0.52, 0, spreader);
+    // Trailer wheels
+    for (const sz of [-0.82, 0.82]) {
+      const tw = cyl(0.38, 0.38, 0.24, "#252528", -0.1, 0.38, sz, spreader, null, 18);
+      tw.rotation.x = PI / 2;
+    }
+    // Spinning rear horizontal beater/spinner drum
+    const beaterDrum = new THREE.Group();
+    beaterDrum.position.set(-1.02, 0.85, 0);
+    spreader.add(beaterDrum);
+    cyl(0.16, 0.16, 1.34, C.ink, 0, 0, 0, beaterDrum, null, 12).rotation.x = PI / 2;
+    for (let b = 0; b < 6; b++) {
+      const paddle = box(0.28, 0.06, 1.28, "#8c9698", 0, 0, 0, beaterDrum);
+      paddle.rotation.z = (b * PI) / 3;
+    }
+
+    // T2: Real GLB Tractor + Realistic LFOM Tank & Multi-Nozzle Boom Sprayer
+    const T2Group = new THREE.Group();
+    root.add(T2Group);
+    const t2Veh = makeVehicle(tractorSource, 0.72);
+    T2Group.add(t2Veh.model);
+    const t2Susp = createSuspensionState();
+
+    const sprayer = new THREE.Group();
+    sprayer.position.set(-2.35, 0, 0);
+    T2Group.add(sprayer);
+    box(1.9, 0.14, 1.35, C.ink, 0, 0.56, 0, sprayer);
+    box(0.85, 0.08, 0.1, C.ink, 1.1, 0.52, 0, sprayer);
+    for (const sz of [-0.76, 0.76]) {
+      const tw = cyl(0.36, 0.36, 0.22, "#252528", -0.1, 0.36, sz, sprayer, null, 18);
+      tw.rotation.x = PI / 2;
+    }
+    // Stainless steel LFOM tank + bands
+    cyl(0.54, 0.54, 1.65, "#dce3e0", 0.05, 1.12, 0, sprayer, { metalness: 0.72, roughness: 0.28 }, 20).rotation.z = PI / 2;
+    for (const bx of [-0.45, 0.55]) {
+      cyl(0.56, 0.56, 0.07, C.ink, bx, 1.12, 0, sprayer, null, 20).rotation.z = PI / 2;
+    }
+    // Spray boom & 8 brass nozzles
+    box(0.12, 0.1, 8.8, C.ink, -1.05, 1.45, 0, sprayer);
+    const nozzleZ = Array.from({ length: 8 }, (_, i) => -3.85 + i * 1.1);
+    nozzleZ.forEach((nz) => {
+      cyl(0.035, 0.025, 0.14, "#c99e48", -1.05, 1.34, nz, sprayer, { metalness: 0.85, roughness: 0.25 }, 8);
+    });
+
+    // Ballistic FOM Granules (InstancedMesh: airborne projectile + settled soil granules)
+    const GRANULE_COUNT = 240;
+    const fomGranules = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(0.065, 0),
+      new THREE.MeshStandardMaterial({ color: "#4a331d", roughness: 0.92, metalness: 0.02 }),
+      GRANULE_COUNT
+    );
+    fomGranules.castShadow = true;
+    fomGranules.receiveShadow = true;
+    root.add(fomGranules);
+
+    // Fluid-Gravity LFOM Mist Droplets (InstancedMesh)
+    const MIST_COUNT = 96;
+    const lfomMist = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.045, 6, 4),
+      new THREE.MeshStandardMaterial({
+        color: "#6ec3e8",
+        transparent: true,
+        opacity: 0.62,
+        roughness: 0.2,
+        depthWrite: false,
+      }),
+      MIST_COUNT
+    );
+    root.add(lfomMist);
+    const fieldDummy = new THREE.Object3D();
 
     /* Hotspots */
     const HOT_DEFS: {
@@ -1861,31 +1951,104 @@ function PlantWorld({
       const fxPos = lerp(-14.5, -3.5, fld),
         sxPos = lerp(4.5, 15.5, fld),
         moving = fld > 0.01 && fld < 0.99;
+
+      // Roll GLB tractor wheels + apply rigid-body soil suspension physics
       if (lastF) {
-        spin(T1.W, Math.abs(fxPos - lastF[0]));
-        spin(T2.W, Math.abs(sxPos - lastF[1]));
+        t1Veh.roll(Math.abs(fxPos - lastF[0]));
+        t2Veh.roll(Math.abs(sxPos - lastF[1]));
       }
       lastF = [fxPos, sxPos];
-      T1.g.position.set(fxPos, 0, 26);
-      T2.g.position.set(sxPos, 0, 26);
-      trail.scale.x = Math.max(0.01, fxPos - 3 - -16.4);
-      trail.position.x = -16.4 + trail.scale.x / 2;
-      trail.visible = fld > 0.01;
-      fomFly.forEach((m, i) => {
-        const q = (i / fomFly.length + tt * 1.6) % 1;
-        m.visible = moving;
-        m.position.set(
-          fxPos - 3 - q * 2.4,
-          0.8 + q * 1.5 - q * q * 2.2,
-          26 + Math.sin(i) * q * 2.4
-        );
+
+      const phys1 = stepVehiclePhysics(t1Susp, fxPos, 26, 0, dt, tt, {
+        y: 0.03,
+        pitch: 0,
+        roll: 0,
+        surface: "soil",
+        bumpiness: 0.018,
       });
-      along(loopD, LOOP, tt, 0.06, st >= 6);
-      mist.forEach((m, i) => {
-        const q = ((i / mist.length) * 7 + tt * 1.8) % 1;
-        m.visible = moving;
-        m.position.set(sxPos - 3 + Math.sin(i) * 0.2, 1.65 - q * 0.9, 26 + ((i / 35) - 0.5) * 8.6);
+      T1Group.position.set(fxPos, phys1.yOffset, 26);
+      T1Group.rotation.set(phys1.roll, 0, phys1.pitch);
+
+      const phys2 = stepVehiclePhysics(t2Susp, sxPos, 26, 0, dt, tt, {
+        y: 0.03,
+        pitch: 0,
+        roll: 0,
+        surface: "soil",
+        bumpiness: 0.018,
       });
+      T2Group.position.set(sxPos, phys2.yOffset, 26);
+      T2Group.rotation.set(phys2.roll, 0, phys2.pitch);
+
+      // Spin rear FOM beater drum when spreading
+      if (moving) {
+        beaterDrum.rotation.z -= dt * 16;
+      }
+
+      // Wet soil moisture trail behind LFOM boom sprayer
+      const wetStart = 1.5;
+      const wetEnd = Math.max(wetStart + 0.05, sxPos - 3.4);
+      wetTrail.scale.x = wetEnd - wetStart;
+      wetTrail.position.x = wetStart + wetTrail.scale.x / 2;
+      wetTrail.visible = fld > 0.02;
+
+      // Ballistic physics for FOM organic manure granules (y = y0 + vy*t - 0.5*g*t^2)
+      const G_ACCEL = 9.81;
+      for (let i = 0; i < GRANULE_COUNT; i++) {
+        if (i < 60) {
+          // 60 airborne ballistic granules ejected from the spinning rear beater drum
+          if (!moving) {
+            fieldDummy.scale.setScalar(0);
+          } else {
+            const phase = ((i / 60) + tt * 2.1) % 1;
+            const flightT = phase * 0.62;
+            const spreadZ = ((hsh(i, 7) - 0.5) * 2.6) * (0.3 + phase * 1.1);
+            const vx = -(2.4 + hsh(i, 3) * 2.6);
+            const vy = 1.6 + hsh(i, 5) * 1.4;
+            const gx = fxPos - 3.35 + vx * flightT;
+            const gy = Math.max(0.055, 0.86 + vy * flightT - 0.5 * G_ACCEL * flightT * flightT);
+            const gz = 26 + spreadZ;
+            fieldDummy.position.set(gx, gy, gz);
+            fieldDummy.rotation.set(tt * 5 + i, tt * 4 + i, i);
+            fieldDummy.scale.setScalar(0.85 + hsh(i, 9) * 0.5);
+          }
+        } else {
+          // 180 settled compost granules distributed across the soil behind the spreader
+          const idx = i - 60;
+          const sx = -16.2 + (idx / 180) * 12.6;
+          const sz = 26 + (hsh(idx, 11) - 0.5) * 2.7;
+          const settled = sx <= fxPos - 3.8 && fld > 0.02;
+          if (!settled) {
+            fieldDummy.scale.setScalar(0);
+          } else {
+            fieldDummy.position.set(sx, 0.055, sz);
+            fieldDummy.rotation.set(hsh(idx, 13) * PI, hsh(idx, 17) * PI, 0);
+            fieldDummy.scale.setScalar(0.9 + hsh(idx, 19) * 0.7);
+          }
+        }
+        fieldDummy.updateMatrix();
+        fomGranules.setMatrixAt(i, fieldDummy.matrix);
+      }
+      fomGranules.instanceMatrix.needsUpdate = true;
+
+      // Fluid-gravity spray physics for LFOM liquid mist from 8 boom nozzles
+      for (let i = 0; i < MIST_COUNT; i++) {
+        if (!moving) {
+          fieldDummy.scale.setScalar(0);
+        } else {
+          const nozzleIdx = i % nozzleZ.length;
+          const dropPhase = ((Math.floor(i / nozzleZ.length) / (MIST_COUNT / nozzleZ.length)) + tt * 2.6) % 1;
+          const fallT = dropPhase * 0.52;
+          const gy = Math.max(0.05, 1.32 - 0.5 * G_ACCEL * fallT * fallT);
+          const fanZ = (hsh(i, 23) - 0.5) * 0.55 * dropPhase;
+          const fanX = (hsh(i, 29) - 0.5) * 0.35 * dropPhase;
+          fieldDummy.position.set(sxPos - 3.4 + fanX, gy, 26 + nozzleZ[nozzleIdx] + fanZ);
+          fieldDummy.rotation.set(0, 0, 0);
+          fieldDummy.scale.setScalar(0.75 + dropPhase * 0.5);
+        }
+        fieldDummy.updateMatrix();
+        lfomMist.setMatrixAt(i, fieldDummy.matrix);
+      }
+      lfomMist.instanceMatrix.needsUpdate = true;
 
       const phase = (p - B[st]) / (B[st + 1] - B[st]);
       const travel = reducedMotion.matches || W <= 860 ? 1 : ss(clamp(phase / 0.5));
@@ -1930,7 +2093,7 @@ function PlantWorld({
     };
 
     return { root, step };
-  }, []);
+  }, [tractorSource]);
 
   const hotElsRef = useRef<HTMLDivElement[]>([]);
   useEffect(() => {
