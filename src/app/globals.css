@@ -348,12 +348,12 @@ footer{font-family:var(--f-mono);font-size:11px;color:var(--muted);padding-block
 .pmStat{position:relative;overflow:hidden;padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 4px 14px rgba(15,23,42,.04);transition:transform .2s,box-shadow .2s}
 .pmStat:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,23,42,.08)}
 .pmStat::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--raj-blue,#004096)}
-.pmStat.c::before{background:var(--napier,#4f8426)}
-.pmStat.u::before{background:var(--feed,#c47d14)}
+.pmStat.c::before{background:#0284c7}
+.pmStat.u::before{background:#d97706}
 .pmStat .v{font-family:var(--f-display);font-weight:800;font-size:clamp(30px,3.4vw,46px);line-height:.95;font-variant-numeric:tabular-nums;color:var(--ink)}
 .pmStat .v small{font-size:.42em;font-weight:700;margin-left:4px;color:var(--muted)}
 .pmStat .k{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:8px}
-.pmStat.c .v{color:var(--napier)} .pmStat.u .v{color:var(--feed)}
+.pmStat.c .v{color:#0284c7} .pmStat.u .v{color:#ea580c}
 .pmBar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:16px}
 .pmSeg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);box-shadow:0 2px 8px rgba(15,23,42,.04)}
 .pmSeg button,.pmChips button{font:inherit;font-family:var(--f-mono);font-size:12px;letter-spacing:.04em;cursor:pointer;background:var(--card);color:var(--ink);border:0;padding:8px 14px;transition:background .15s,color .15s,border-color .15s}
@@ -365,7 +365,18 @@ footer{font-family:var(--f-mono);font-size:11px;color:var(--muted);padding-block
 .pmChips button:hover{border-color:var(--raj-blue,#004096)}
 .pmChips button[aria-pressed="true"]{border-color:var(--raj-blue,#004096);background:var(--raj-blue,#004096);color:#fff}
 .pmBody{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card);box-shadow:0 12px 32px rgba(15,23,42,.06)}
-.pmMap{position:relative;overflow:hidden;border-right:1px solid var(--line);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;background:radial-gradient(circle at 48% 42%,#f4f9fc 0%,#e4eef6 100%)}
+.pmMap{position:relative;overflow:hidden;border-right:1px solid var(--line);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;background:radial-gradient(circle at 48% 42%,#f4f9fc 0%,#e2eef8 100%)}
+.pmMap3d{height:600px;min-height:520px}
+.pm3dLoading{display:flex;align-items:center;justify-content:center;height:100%;font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pm3dHint{position:absolute;left:12px;top:12px;z-index:2;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-family:var(--f-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#475569;pointer-events:none;box-shadow:0 2px 8px rgba(15,23,42,.06)}
+.pm3dState{font-family:var(--f-mono);font-size:10px;letter-spacing:.2em;color:#64748b;opacity:.75;white-space:nowrap;text-shadow:0 1px 2px rgba(255,255,255,.9)}
+.pm3dCity{font-family:var(--f-body);font-size:11px;font-weight:600;color:#334155;white-space:nowrap;text-shadow:0 1px 3px rgba(255,255,255,.95)}
+.pm3dCity.major{font-size:12px;font-weight:700;color:#0f172a}
+.pm3dBadge{display:inline-flex;align-items:center;gap:6px;background:rgba(15,23,42,.92);color:#fff;padding:5px 10px;border-radius:999px;font-family:var(--f-body);font-size:11.5px;white-space:nowrap;box-shadow:0 8px 20px rgba(15,23,42,.25);border:1px solid rgba(255,255,255,.15)}
+.pm3dBadge .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.pm3dBadge .dot.c{background:#38bdf8}
+.pm3dBadge .dot.u{background:#fb923c}
+.pm3dBadge .cap{font-family:var(--f-mono);font-size:10.5px;color:#93c5fd;font-weight:700}
 .pmMap.drag{cursor:grabbing}
 .pmMap svg{display:block;width:100%;height:auto}
 .pmLand{fill:#f6faf7;stroke:#94a3b8;stroke-width:1.25;vector-effect:non-scaling-stroke;filter:drop-shadow(0 8px 18px rgba(15,23,42,.07))}
@@ -400,10 +411,11 @@ footer{font-family:var(--f-mono);font-size:11px;color:var(--muted);padding-block
 .pmLegend{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:var(--f-mono);font-size:11px;color:var(--muted);display:grid;gap:5px;box-shadow:0 4px 12px rgba(15,23,42,.06)}
 .pmLegend span{display:flex;align-items:center;gap:8px}
 .pmLegend i{width:12px;height:12px;border-radius:50%;display:inline-block}
-.pmLegend i.c{background:var(--napier);box-shadow:0 0 0 1.5px #fff inset}
-.pmLegend i.u{background:#fff;box-shadow:0 0 0 2.5px var(--feed) inset}
-.pmLegend i.o{border:1.5px dashed var(--ink)}
+.pmLegend i.c{background:#0284c7;box-shadow:0 0 0 1.5px #fff inset}
+.pmLegend i.u{background:#fff;box-shadow:0 0 0 2.5px #ea580c inset}
+.pmLegend i.o{border:1.5px dashed #004096}
 .pmTip{position:absolute;z-index:3;min-width:230px;max-width:290px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .18s,transform .18s;box-shadow:0 16px 36px rgba(15,23,42,.16)}
+.pmTip3d{left:12px;top:48px;max-width:300px}
 .pmTip.on{opacity:1;transform:none}
 .pmTip h4{margin:0 0 4px;font-family:var(--f-display);font-size:17px;line-height:1.15}
 .pmTip .loc{font-size:13px;color:var(--muted);margin-bottom:8px}
@@ -411,19 +423,19 @@ footer{font-family:var(--f-mono);font-size:11px;color:var(--muted);padding-block
 .pmTip .pmCap{font-family:var(--f-display);font-weight:800;font-size:28px;line-height:1}
 .pmTip .pmCap small{font-size:12px;color:var(--muted);font-weight:700;margin-left:3px}
 .pmSt{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border:1px solid currentColor}
-.pmSt.c{color:var(--napier)} .pmSt.u{color:var(--feed)}
+.pmSt.c{color:#0284c7} .pmSt.u{color:#ea580c}
 .pmFeeds{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .pmFeeds span{font-family:var(--f-mono);font-size:10.5px;padding:2px 7px;border:1px solid var(--line);color:var(--ink)}
 .pmList{display:flex;flex-direction:column;min-height:0;contain:size}
 .pmList .head{padding:12px 16px;border-bottom:1px solid var(--line);font-family:var(--f-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}
 .pmItems{overflow:auto;flex:1;overscroll-behavior:contain}
 .pmGrp{position:sticky;top:0;z-index:1;background:var(--card);padding:10px 16px 6px;font-family:var(--f-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;border-bottom:1px solid var(--line)}
-.pmGrp.c{color:var(--napier)} .pmGrp.u{color:var(--feed)}
+.pmGrp.c{color:#0284c7} .pmGrp.u{color:#ea580c}
 .pmItem{display:grid;grid-template-columns:14px 1fr auto;gap:4px 10px;align-items:start;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 16px;cursor:pointer;transition:background .15s}
 .pmItem:hover,.pmItem.sel{background:var(--raj-tint,rgba(0,64,150,.06))}
 .pmItem.sel{box-shadow:inset 3px 0 0 var(--raj-blue,#004096)}
 .pmItem .b{width:11px;height:11px;border-radius:50%;margin-top:5px}
-.pmItem.c .b{background:var(--napier)} .pmItem.u .b{background:#fff;box-shadow:0 0 0 2.5px var(--feed) inset}
+.pmItem.c .b{background:#0284c7} .pmItem.u .b{background:#fff;box-shadow:0 0 0 2.5px #ea580c inset}
 .pmItem .n{font-weight:700;line-height:1.25}
 .pmItem .l{grid-column:2;font-size:13px;color:var(--muted);line-height:1.3}
 .pmItem .t{font-family:var(--f-display);font-weight:800;font-size:20px;line-height:1;white-space:nowrap}
@@ -435,6 +447,7 @@ footer{font-family:var(--f-mono);font-size:11px;color:var(--muted);padding-block
   .pmStats{grid-template-columns:repeat(2,1fr);gap:10px}
   .pmBody{grid-template-columns:1fr}
   .pmMap{border-right:0;border-bottom:1px solid var(--line)}
+  .pmMap3d{height:430px;min-height:380px}
   .pmMap svg{max-height:none}
   .pmList{contain:none;height:460px}
   .pmLegend{position:static;display:flex;flex-wrap:wrap;gap:6px 14px;border:0;border-top:1px solid var(--line);font-size:10.5px}

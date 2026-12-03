@@ -1,6 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import {
+  toWorld,
+  type CameraTarget,
+  type Plant3DItem,
+} from "./InstallationsMap3D";
+
+const InstallationsMap3D = dynamic(
+  () => import("./InstallationsMap3D").then((m) => m.InstallationsMap3D),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="pm3dLoading">Loading 3D CBG Network Map…</div>
+    ),
+  }
+);
 
 interface Plant {
   n: string;
@@ -133,16 +149,16 @@ const LBL: [string, number, number][] = [
   ["ANDHRA PRADESH", 78.6, 15.2],
 ];
 
-const FULL = { x: 0, y: 0, w: W, h: H };
+const FULL_CAM: Omit<CameraTarget, "nonce"> = {
+  pos: [0, 12.5, 13.5],
+  lookAt: [0, 0.3, 0.5],
+};
 const fmt = (v: number) => (Math.round(v * 10) / 10).toString();
 const sum = (a: Plant[]) => a.reduce((s, p) => s + p.t, 0);
 const feedTxt = (p: Plant) => [...p.f].map((c) => FEED[c]).join(" + ");
 
 export function InstallationsMap() {
   const rootRef = useRef<HTMLElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const mapRef = useRef<HTMLDivElement>(null);
-  const tipRef = useRef<HTMLDivElement>(null);
   const itemsRef = useRef<HTMLDivElement>(null);
 
   const [inView, setInView] = useState(false);
@@ -150,16 +166,13 @@ export function InstallationsMap() {
   const [fset, setFset] = useState<string[]>([]);
   const [selIdx, setSelIdx] = useState<number | null>(null);
   const [hovIdx, setHovIdx] = useState<number | null>(null);
-  const [vb, setVb] = useState(FULL);
-
-  const vbRef = useRef(FULL);
-  const animRef = useRef<number>(0);
-  const ptsRef = useRef<Map<number, { x: number; y: number }>>(new Map());
-  const movedRef = useRef(0);
-  const pinch0Ref = useRef<{
-    d: number;
-    vb: typeof FULL;
-    c: [number, number];
+  const [cameraTarget, setCameraTarget] = useState<CameraTarget>({
+    ...FULL_CAM,
+    nonce: 0,
+  });
+  const [zoomStepNonce, setZoomStepNonce] = useState<{
+    dir: 1 | -1;
+    nonce: number;
   } | null>(null);
 
   const indexed = useMemo(
@@ -192,105 +205,51 @@ export function InstallationsMap() {
   const visiblePlants = useMemo(() => indexed.filter(vis), [indexed, vis]);
   const visibleTpd = useMemo(() => sum(visiblePlants), [visiblePlants]);
 
-  const clampVB = useCallback((v: typeof FULL) => {
-    const w = Math.min(FULL.w, Math.max(110, v.w));
-    const hh = (w * FULL.h) / FULL.w;
-    return {
-      w,
-      h: hh,
-      x: Math.min(FULL.w - w, Math.max(0, v.x)),
-      y: Math.min(FULL.h - hh, Math.max(0, v.y)),
-    };
-  }, []);
-
-  const updateVB = useCallback(
-    (next: typeof FULL) => {
-      const clamped = clampVB(next);
-      vbRef.current = clamped;
-      setVb(clamped);
-    },
-    [clampVB]
+  const plants3D: Plant3DItem[] = useMemo(
+    () =>
+      pinned.map((p) => ({
+        i: p.i,
+        n: p.n,
+        t: p.t,
+        f: p.f,
+        s: p.s,
+        loc: p.loc,
+        ll: p.ll,
+        xy: p.xy,
+        own: p.own,
+        visible: vis(p),
+      })),
+    [pinned, vis]
   );
 
-  const goTo = useCallback(
-    (target: typeof FULL, ms = 650) => {
-      const t = clampVB(target);
-      cancelAnimationFrame(animRef.current);
-      const reduce = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches;
-      if (reduce) {
-        updateVB(t);
+  const flyTo = useCallback(
+    (pos: [number, number, number], lookAt: [number, number, number]) => {
+      setCameraTarget((prev) => ({ pos, lookAt, nonce: prev.nonce + 1 }));
+    },
+    []
+  );
+
+  const flyAround = useCallback(
+    (ps: typeof pinned) => {
+      if (!ps.length) {
+        flyTo(FULL_CAM.pos, FULL_CAM.lookAt);
         return;
       }
-      const a = { ...vbRef.current };
-      const t0 = performance.now();
-      const ease = (x: number) =>
-        x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
-      const step = (now: number) => {
-        const q = Math.min(1, (now - t0) / ms);
-        const e = ease(q);
-        updateVB({
-          x: a.x + (t.x - a.x) * e,
-          y: a.y + (t.y - a.y) * e,
-          w: a.w + (t.w - a.w) * e,
-          h: a.h + (t.h - a.h) * e,
-        });
-        if (q < 1) animRef.current = requestAnimationFrame(step);
-      };
-      animRef.current = requestAnimationFrame(step);
+      const worlds = ps.map((p) => toWorld(p.xy!, W, H));
+      const xs = worlds.map((w) => w[0]);
+      const zs = worlds.map((w) => w[1]);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+      const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+      const span = Math.max(
+        Math.max(...xs) - Math.min(...xs),
+        Math.max(...zs) - Math.min(...zs),
+        3.2
+      );
+      const dist = Math.min(18, Math.max(6.2, span * 1.45));
+      flyTo([cx + dist * 0.15, dist * 0.85, cz + dist * 0.92], [cx, 0.5, cz]);
     },
-    [clampVB, updateVB]
+    [flyTo]
   );
-
-  const zoomAt = useCallback(
-    (f: number, cx: number, cy: number) => {
-      const cur = vbRef.current;
-      const w = cur.w * f;
-      const hh = cur.h * f;
-      return clampVB({
-        x: cx - (cx - cur.x) * f,
-        y: cy - (cy - cur.y) * f,
-        w,
-        h: hh,
-      });
-    },
-    [clampVB]
-  );
-
-  const around = useCallback((ps: typeof pinned, pad = 0.18) => {
-    if (!ps.length) return FULL;
-    const xs = ps.map((p) => p.xy![0]);
-    const ys = ps.map((p) => p.xy![1]);
-    const x0 = Math.min(...xs),
-      x1 = Math.max(...xs),
-      y0 = Math.min(...ys),
-      y1 = Math.max(...ys);
-    let w = Math.max(x1 - x0, 180),
-      hh = Math.max(y1 - y0, 180);
-    const ar = FULL.w / FULL.h;
-    if (w / hh > ar) hh = w / ar;
-    else w = hh * ar;
-    w *= 1 + pad * 2;
-    hh *= 1 + pad * 2;
-    return {
-      x: (x0 + x1) / 2 - w / 2,
-      y: (y0 + y1) / 2 - hh / 2,
-      w,
-      h: hh,
-    };
-  }, []);
-
-  const [svgWidth, setSvgWidth] = useState(800);
-  useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg) return;
-    const updateW = () => setSvgWidth(svg.getBoundingClientRect().width || 800);
-    updateW();
-    const ro = new ResizeObserver(updateW);
-    ro.observe(svg);
-    return () => ro.disconnect();
-  }, []);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -313,50 +272,12 @@ export function InstallationsMap() {
     return () => io.disconnect();
   }, []);
 
-  const pxPerUnit = svgWidth / vb.w || 1;
-  const sm = svgWidth < 520 ? 0.72 : 1;
-  const lf = svgWidth < 520 ? 0.9 : 1;
-  const patSize = Math.max(12 / pxPerUnit, 6);
-
   const activePlant =
     hovIdx !== null
       ? indexed[hovIdx]
       : selIdx !== null
         ? indexed[selIdx]
         : null;
-
-  const [tipPos, setTipPos] = useState<{
-    left: number;
-    top: number;
-    on: boolean;
-  }>({ left: 0, top: 0, on: false });
-
-  useEffect(() => {
-    const svg = svgRef.current;
-    const map = mapRef.current;
-    const tip = tipRef.current;
-    if (!activePlant || !activePlant.xy || !svg || !map || !tip) {
-      setTipPos((p) => (p.on ? { ...p, on: false } : p));
-      return;
-    }
-    const r = svg.getBoundingClientRect();
-    const m = map.getBoundingClientRect();
-    const k = r.width / vb.w;
-    const sx = (activePlant.xy[0] - vb.x) * k + (r.left - m.left);
-    const sy = (activePlant.xy[1] - vb.y) * k + (r.top - m.top);
-    if (sx < 0 || sy < 0 || sx > m.width || sy > m.height) {
-      setTipPos((p) => (p.on ? { ...p, on: false } : p));
-      return;
-    }
-    const tw = tip.offsetWidth || 240;
-    const th = tip.offsetHeight || 120;
-    let x = sx + 18;
-    let y = sy - th / 2;
-    if (x + tw > m.width - 8) x = sx - 18 - tw;
-    if (x < 8) x = 8;
-    y = Math.max(8, Math.min(m.height - th - 8, y));
-    setTipPos({ left: x, top: y, on: true });
-  }, [activePlant, vb]);
 
   const selectPlant = (idx: number | null, zoom = false) => {
     setSelIdx(idx);
@@ -366,9 +287,8 @@ export function InstallationsMap() {
     }
     const p = indexed[idx];
     if (zoom && p.xy) {
-      const w = Math.min(vbRef.current.w, 560);
-      const hh = (w * FULL.h) / FULL.w;
-      goTo({ x: p.xy[0] - w / 2, y: p.xy[1] - hh / 2, w, h: hh });
+      const [wx, wz] = toWorld(p.xy, W, H);
+      flyTo([wx + 1.4, 5.2, wz + 5.6], [wx, 0.7, wz]);
     }
     const items = itemsRef.current;
     if (items) {
@@ -390,18 +310,6 @@ export function InstallationsMap() {
       setSelIdx(null);
     }
   }, [fs, fset, selIdx, indexed, vis]);
-
-  const toUser = (cx: number, cy: number): [number, number] => {
-    const r = svgRef.current!.getBoundingClientRect();
-    const cur = vbRef.current;
-    return [
-      cur.x + ((cx - r.left) / r.width) * cur.w,
-      cur.y + ((cy - r.top) / r.height) * cur.h,
-    ];
-  };
-
-  const sea = pj(71.9, 16.2);
-  const bay = pj(81.45, 15.3);
 
   return (
     <section
@@ -502,290 +410,39 @@ export function InstallationsMap() {
         </div>
 
         <div className="pmBody">
-          <div
-            className="pmMap"
-            id="pmMap"
-            ref={mapRef}
-            onPointerDown={(e) => {
-              if ((e.target as HTMLElement).closest("button")) return;
-              ptsRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-              movedRef.current = 0;
-              cancelAnimationFrame(animRef.current);
-              try {
-                mapRef.current?.setPointerCapture(e.pointerId);
-              } catch {}
-              if (ptsRef.current.size === 2) {
-                const [a, b] = [...ptsRef.current.values()];
-                pinch0Ref.current = {
-                  d: Math.hypot(a.x - b.x, a.y - b.y),
-                  vb: { ...vbRef.current },
-                  c: toUser((a.x + b.x) / 2, (a.y + b.y) / 2),
-                };
-              }
-            }}
-            onPointerMove={(e) => {
-              if (!ptsRef.current.has(e.pointerId)) return;
-              const prev = ptsRef.current.get(e.pointerId)!;
-              const cur = { x: e.clientX, y: e.clientY };
-              ptsRef.current.set(e.pointerId, cur);
-              if (ptsRef.current.size === 2 && pinch0Ref.current) {
-                const [a, b] = [...ptsRef.current.values()];
-                const d = Math.hypot(a.x - b.x, a.y - b.y);
-                if (d > 0) {
-                  const f = pinch0Ref.current.d / d;
-                  const c = pinch0Ref.current.c;
-                  updateVB({
-                    x: c[0] - (c[0] - pinch0Ref.current.vb.x) * f,
-                    y: c[1] - (c[1] - pinch0Ref.current.vb.y) * f,
-                    w: pinch0Ref.current.vb.w * f,
-                    h: pinch0Ref.current.vb.h * f,
-                  });
-                }
-                movedRef.current = 9;
-                return;
-              }
-              const dx = cur.x - prev.x;
-              const dy = cur.y - prev.y;
-              movedRef.current += Math.abs(dx) + Math.abs(dy);
-              if (movedRef.current > 4) {
-                mapRef.current?.classList.add("drag");
-                updateVB({
-                  ...vbRef.current,
-                  x: vbRef.current.x - dx / pxPerUnit,
-                  y: vbRef.current.y - dy / pxPerUnit,
-                });
-              }
-            }}
-            onPointerUp={(e) => {
-              ptsRef.current.delete(e.pointerId);
-              if (ptsRef.current.size < 2) pinch0Ref.current = null;
-              if (!ptsRef.current.size) mapRef.current?.classList.remove("drag");
-            }}
-            onPointerCancel={(e) => {
-              ptsRef.current.delete(e.pointerId);
-              if (ptsRef.current.size < 2) pinch0Ref.current = null;
-              if (!ptsRef.current.size) mapRef.current?.classList.remove("drag");
-            }}
-            onClick={(e) => {
-              if (movedRef.current > 6) return;
-              if (
-                !(e.target as HTMLElement).closest(".pmPin,button") &&
-                selIdx !== null
-              ) {
-                selectPlant(null);
-              }
-            }}
-          >
-            <svg
-              ref={svgRef}
-              id="pmSvg"
-              role="img"
-              aria-label="Map of central and western India with plant locations"
-              viewBox={`${r1(vb.x)} ${r1(vb.y)} ${r1(vb.w)} ${r1(vb.h)}`}
-              onDoubleClick={(e) => {
-                const c = toUser(e.clientX, e.clientY);
-                goTo(zoomAt(0.55, c[0], c[1]), 350);
-              }}
-            >
-              <defs>
-                <pattern
-                  id="pmDot"
-                  width={patSize.toFixed(3)}
-                  height={patSize.toFixed(3)}
-                  patternUnits="userSpaceOnUse"
-                >
-                  <circle
-                    cx={(patSize / 2).toFixed(3)}
-                    cy={(patSize / 2).toFixed(3)}
-                    r={(0.9 / pxPerUnit).toFixed(3)}
-                    fill="#9fb3a8"
-                    opacity=".55"
-                  />
-                </pattern>
-                <clipPath id="pmClip">
-                  <path d={LAND} />
-                </clipPath>
-                <linearGradient id="pmFx" x1="0" x2="1" y1="0" y2="0">
-                  <stop offset="0" stopColor="#fff" stopOpacity="0" />
-                  <stop offset=".07" stopColor="#fff" />
-                  <stop offset=".93" stopColor="#fff" />
-                  <stop offset="1" stopColor="#fff" stopOpacity="0" />
-                </linearGradient>
-                <linearGradient id="pmFy" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stopColor="#fff" stopOpacity="0" />
-                  <stop offset=".07" stopColor="#fff" />
-                  <stop offset=".94" stopColor="#fff" />
-                  <stop offset="1" stopColor="#fff" stopOpacity="0" />
-                </linearGradient>
-                <mask
-                  id="pmMx"
-                  maskUnits="userSpaceOnUse"
-                  x="0"
-                  y="0"
-                  width={r1(W)}
-                  height={r1(H)}
-                >
-                  <rect width={r1(W)} height={r1(H)} fill="url(#pmFx)" />
-                </mask>
-                <mask
-                  id="pmMy"
-                  maskUnits="userSpaceOnUse"
-                  x="0"
-                  y="0"
-                  width={r1(W)}
-                  height={r1(H)}
-                >
-                  <rect width={r1(W)} height={r1(H)} fill="url(#pmFy)" />
-                </mask>
-              </defs>
-              <g mask="url(#pmMx)">
-                <g mask="url(#pmMy)">
-                  <path className="pmLand" d={LAND} />
-                  <rect
-                    className="pmDots"
-                    x="0"
-                    y="0"
-                    width={r1(W)}
-                    height={r1(H)}
-                    clipPath="url(#pmClip)"
-                  />
-                </g>
-              </g>
-              <text
-                className="pmSea"
-                x={r1(sea[0])}
-                y={r1(sea[1])}
-                fontSize={(12 * lf) / pxPerUnit}
-              >
-                ARABIAN SEA
-              </text>
-              <text
-                className="pmSea"
-                x={r1(bay[0])}
-                y={r1(bay[1])}
-                fontSize={(12 * lf) / pxPerUnit}
-                textAnchor="middle"
-              >
-                BAY OF BENGAL
-              </text>
-              {LBL.map(([name, lon, lat]) => {
-                const p = pj(lon, lat);
-                return (
-                  <text
-                    key={name}
-                    className="pmState"
-                    data-m={/UTTAR|CHHATT/.test(name) ? "0" : undefined}
-                    x={r1(p[0])}
-                    y={r1(p[1])}
-                    fontSize={(10.5 * lf) / pxPerUnit}
-                  >
-                    {name}
-                  </text>
-                );
-              })}
-              {CITY.map(([name, lon, lat, left]) => {
-                const p = pj(lon, lat);
-                const dir = left ? -1 : 1;
-                return (
-                  <g key={name} className="pmCity">
-                    <circle
-                      cx={r1(p[0])}
-                      cy={r1(p[1])}
-                      r={2.6 / pxPerUnit}
-                    />
-                    <text
-                      x={r1(p[0] + (dir * 6) / pxPerUnit)}
-                      y={r1(p[1] + 4 / pxPerUnit)}
-                      fontSize={(11.5 * lf) / pxPerUnit}
-                      textAnchor={left ? "end" : "start"}
-                    >
-                      {name}
-                    </text>
-                  </g>
-                );
-              })}
-              <g id="pmPins">
-                {pinned.map((p, k) => {
-                  const R = ((4.5 + Math.sqrt(p.t) * 1.9) * sm) / pxPerUnit;
-                  const cx = r1(p.xy![0] * 10) / 10;
-                  const cy = r1(p.xy![1] * 10) / 10;
-                  const isVis = vis(p);
-                  const isSel = selIdx === p.i;
-                  return (
-                    <g
-                      key={p.n}
-                      className={`pmPin ${p.s}${p.own ? " own" : ""}${
-                        !isVis ? " off" : ""
-                      }${isSel ? " sel" : ""}`}
-                      tabIndex={0}
-                      role="button"
-                      aria-label={`${p.n}, ${p.t} tonnes a day, ${
-                        p.s === "c" ? "commissioned" : "under construction"
-                      }${p.loc ? ", " + p.loc : ""}`}
-                      onPointerOver={() => setHovIdx(p.i)}
-                      onPointerOut={() => setHovIdx(null)}
-                      onClick={() => {
-                        if (movedRef.current > 6) return;
-                        selectPlant(selIdx === p.i ? null : p.i);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          selectPlant(p.i, true);
-                        }
-                      }}
-                    >
-                      <g
-                        className="g"
-                        style={{
-                          transitionDelay: `${(0.15 + k * 0.05).toFixed(2)}s`,
-                        }}
-                      >
-                        <circle className="halo" cx={cx} cy={cy} r={R} />
-                        <circle
-                          className="ring"
-                          cx={cx}
-                          cy={cy}
-                          r={p.own ? R + 4 / pxPerUnit : 0}
-                          strokeWidth={(1.4 / pxPerUnit).toFixed(3)}
-                        />
-                        <circle
-                          className="ring2"
-                          cx={cx}
-                          cy={cy}
-                          r={R + (p.own ? 7 : 4) / pxPerUnit}
-                          strokeWidth={(1.6 / pxPerUnit).toFixed(3)}
-                        />
-                        <circle
-                          className="dot"
-                          cx={cx}
-                          cy={cy}
-                          r={R}
-                          strokeWidth={(
-                            (p.s === "c" ? 1.6 : 2.6) / pxPerUnit
-                          ).toFixed(3)}
-                        />
-                        <circle
-                          className="core"
-                          cx={cx}
-                          cy={cy}
-                          r={p.s === "u" ? R * 0.34 : R * 0.3}
-                        />
-                      </g>
-                    </g>
-                  );
-                })}
-              </g>
-            </svg>
+          <div className="pmMap pmMap3d" id="pmMap">
+            <InstallationsMap3D
+              W={W}
+              H={H}
+              east={EAST}
+              west={WEST}
+              cities={CITY}
+              states={LBL}
+              pj={pj}
+              plants={plants3D}
+              selIdx={selIdx}
+              hovIdx={hovIdx}
+              onSelect={(idx) => selectPlant(idx, idx !== null)}
+              onHover={setHovIdx}
+              cameraTarget={cameraTarget}
+              zoomStepNonce={zoomStepNonce}
+            />
+
+            <div className="pm3dHint">
+              Drag to orbit 3D · Scroll to zoom · Click a beacon
+            </div>
 
             <div className="pmPre" id="pmPre">
-              <button type="button" onClick={() => goTo(FULL)}>
+              <button
+                type="button"
+                onClick={() => flyTo(FULL_CAM.pos, FULL_CAM.lookAt)}
+              >
                 All plants
               </button>
               <button
                 type="button"
                 onClick={() =>
-                  goTo(around(pinned.filter((p) => stateOf(p) === "Maharashtra")))
+                  flyAround(pinned.filter((p) => stateOf(p) === "Maharashtra"))
                 }
               >
                 Maharashtra
@@ -793,12 +450,10 @@ export function InstallationsMap() {
               <button
                 type="button"
                 onClick={() =>
-                  goTo(
-                    around(
-                      pinned.filter((p) =>
-                        ["Telangana", "Karnataka", "Andhra Pradesh"].includes(
-                          stateOf(p)
-                        )
+                  flyAround(
+                    pinned.filter((p) =>
+                      ["Telangana", "Karnataka", "Andhra Pradesh"].includes(
+                        stateOf(p)
                       )
                     )
                   )
@@ -813,14 +468,10 @@ export function InstallationsMap() {
                 type="button"
                 aria-label="Zoom in"
                 onClick={() =>
-                  goTo(
-                    zoomAt(
-                      0.6,
-                      vbRef.current.x + vbRef.current.w / 2,
-                      vbRef.current.y + vbRef.current.h / 2
-                    ),
-                    350
-                  )
+                  setZoomStepNonce((prev) => ({
+                    dir: 1,
+                    nonce: (prev?.nonce ?? 0) + 1,
+                  }))
                 }
               >
                 +
@@ -829,17 +480,21 @@ export function InstallationsMap() {
                 type="button"
                 aria-label="Zoom out"
                 onClick={() =>
-                  goTo(
-                    zoomAt(
-                      1 / 0.6,
-                      vbRef.current.x + vbRef.current.w / 2,
-                      vbRef.current.y + vbRef.current.h / 2
-                    ),
-                    350
-                  )
+                  setZoomStepNonce((prev) => ({
+                    dir: -1,
+                    nonce: (prev?.nonce ?? 0) + 1,
+                  }))
                 }
               >
                 &minus;
+              </button>
+              <button
+                type="button"
+                aria-label="Reset 3D view"
+                title="Reset 3D view"
+                onClick={() => flyTo(FULL_CAM.pos, FULL_CAM.lookAt)}
+              >
+                3D
               </button>
             </div>
 
@@ -859,12 +514,10 @@ export function InstallationsMap() {
             </div>
 
             <div
-              ref={tipRef}
-              className={`pmTip${tipPos.on ? " on" : ""}`}
+              className={`pmTip pmTip3d${activePlant ? " on" : ""}`}
               id="pmTip"
               role="status"
               aria-live="polite"
-              style={{ left: `${tipPos.left}px`, top: `${tipPos.top}px` }}
             >
               {activePlant && (
                 <>
