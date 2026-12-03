@@ -356,11 +356,12 @@ function FarmWorld({
         pass = Math.min(4, Math.floor(s5));
         const f = s5 - pass;
         const dir = pass % 2 ? -1 : 1;
-        const tx = dir > 0 ? lerp(X0 - 4, X1 + 4, f) : lerp(X1 + 4, X0 - 4, f);
+        // Keep tractor + rear implements strictly inside the 38m farmland plot ([-19, 19])
+        const tx = dir > 0 ? lerp(X0 - 0.8, X1 + 0.8, f) : lerp(X1 + 0.8, X0 - 0.8, f);
         rig.position.set(tx, 0, 0);
         rig.rotation.y = dir > 0 ? 0 : Math.PI;
         stAt = (x) =>
-          pass + (dir > 0 ? (x < tx - 2.3 ? 1 : 0) : x > tx + 2.3 ? 1 : 0);
+          pass + (dir > 0 ? (x < tx - 1.5 ? 1 : 0) : x > tx + 1.5 ? 1 : 0);
       } else {
         stAt = () => 5;
       }
