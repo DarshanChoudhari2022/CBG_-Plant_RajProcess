@@ -1,7 +1,6 @@
 import { SheetHeader } from "@/components/SheetHeader";
 import { Hero } from "@/components/Hero";
 import { FeedsSection } from "@/components/FeedsSection";
-import { Marquee } from "@/components/Marquee";
 import { FarmScene } from "@/components/FarmScene";
 import { PlantScene } from "@/components/PlantScene";
 import { TechSection } from "@/components/TechSection";
@@ -24,7 +23,6 @@ export default function HomePage() {
       </div>
 
       <FeedsSection />
-      <Marquee />
       <FarmScene />
       <PlantScene />
       <TechSection />
