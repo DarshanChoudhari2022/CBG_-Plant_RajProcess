@@ -13,6 +13,7 @@ export function InspectionToggle({ active, onChange }: {
   const [spinning, setSpinning] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [touring, setTouring] = useState(false);
+  const [speed, setSpeed] = useState(1);
   const touringRef = useRef(false);
   const activeRef = useRef(active);
   const onChangeRef = useRef(onChange);
@@ -50,6 +51,16 @@ export function InspectionToggle({ active, onChange }: {
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("raj:360-spin", { detail: { spinning } }));
   }, [spinning]);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("raj:tour-speed", { detail: { speed } }));
+  }, [speed]);
+
+  const cycleSpeed = () => {
+    const speeds = [1, 1.5, 2, 3];
+    const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+    setSpeed(next);
+  };
 
   useEffect(() => {
     if (!active) return;
@@ -178,6 +189,16 @@ export function InspectionToggle({ active, onChange }: {
                 <span>Continue Tour</span>
               </>
             )}
+          </button>
+        )}
+
+        {(isFullscreen || active || touring) && (
+          <button
+            type="button"
+            title="Cycle tour & simulation speed"
+            onClick={cycleSpeed}
+          >
+            <span>{speed}× Speed</span>
           </button>
         )}
 

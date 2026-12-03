@@ -278,16 +278,16 @@ footer{font-family:var(--f-mono);font-size:11px;color:var(--muted);padding-block
 /* ---------- Full-screen animation: the scene fills the screen, the step text sits on a card over it ---------- */
 .stage{display:block}
 .stage .canvasWrap{position:absolute;inset:0}
-.stage .copy{position:absolute;z-index:4;left:max(20px,env(safe-area-inset-left,0px));bottom:20px;top:auto;width:min(430px,36vw);max-height:calc(100% - 40px);overflow:auto;display:block;
-  border:1.5px solid var(--ink);border-radius:14px;background:color-mix(in srgb,var(--card) 90%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:18px 22px 14px;box-shadow:0 10px 30px color-mix(in srgb,var(--ink) 12%,transparent)}
+.stage .copy{position:absolute;z-index:4;left:max(16px,env(safe-area-inset-left,0px));bottom:16px;top:auto;width:min(410px,35vw);max-height:calc(100dvh - 82px);overflow:auto;display:block;
+  border:1.5px solid var(--ink);border-radius:14px;background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding:16px 18px 14px;box-shadow:0 12px 32px color-mix(in srgb,var(--ink) 16%,transparent)}
 .stage .panels{display:grid;flex:none}
 .stage .panel{position:relative;inset:auto;grid-area:1/1;justify-content:flex-start}
-.stage .panel h2{font-size:clamp(24px,2.2vw,34px);margin:10px 0}
-.stage .panel p{font-size:15px;max-width:none}
-.stage .readout{margin-top:12px;padding-top:8px}
-.stage .readout .v{font-size:clamp(30px,2.8vw,44px)}
-.stage .chips{margin-top:10px}
-.stage .rail{padding-top:12px}
+.stage .panel h2{font-size:clamp(22px,2vw,31px);margin:8px 0}
+.stage .panel p{font-size:14.5px;max-width:none}
+.stage .readout{margin-top:10px;padding-top:8px}
+.stage .readout .v{font-size:clamp(28px,2.5vw,40px)}
+.stage .chips{margin-top:8px}
+.stage .rail{padding-top:10px}
 .stage .f3ov,.stage .gob{left:auto;right:max(16px,env(safe-area-inset-right,0px));top:62px}
 .stage .tapHint{left:auto;right:max(16px,env(safe-area-inset-right,0px));bottom:86px}
 @media (max-width:860px){

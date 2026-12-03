@@ -7,6 +7,7 @@ export function FloatingControls() {
   const [touring, setTouring] = useState(false);
   const [away, setAway] = useState(false);
   const touringRef = useRef(false);
+  const speedRef = useRef(1);
   const { lenis, scrollTo } = useSmoothScroll();
 
   useEffect(() => {
@@ -85,12 +86,18 @@ export function FloatingControls() {
       }
       cancel();
     };
+    const onSpeed = (e: Event) => {
+      const detail = (e as CustomEvent<{ speed: number }>).detail;
+      if (detail?.speed) speedRef.current = detail.speed;
+    };
+    window.addEventListener("raj:tour-speed", onSpeed);
     window.addEventListener("raj:resume-tour", resume);
     window.addEventListener("raj:pause-tour", cancel);
     window.addEventListener("wheel", cancelOnUserScroll, { passive: true });
     window.addEventListener("touchstart", cancelOnUserScroll, { passive: true });
     window.addEventListener("keydown", onKey, { passive: true });
     return () => {
+      window.removeEventListener("raj:tour-speed", onSpeed);
       window.removeEventListener("raj:resume-tour", resume);
       window.removeEventListener("raj:pause-tour", cancel);
       window.removeEventListener("wheel", cancelOnUserScroll);
@@ -120,7 +127,7 @@ export function FloatingControls() {
         setTouring(false);
         return;
       }
-      acc += window.innerHeight * 0.055 * dt;
+      acc += window.innerHeight * 0.065 * speedRef.current * dt;
       const n = Math.floor(acc);
       if (n > 0) {
         if (lenis) {
