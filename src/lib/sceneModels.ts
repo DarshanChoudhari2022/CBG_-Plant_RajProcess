@@ -6,6 +6,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { isLiteDevice } from "./threeKit";
 
 const loaders = new WeakMap<THREE.WebGLRenderer, GLTFLoader>();
+const loadersByFormat = new Map<string, GLTFLoader>();
 
 // Compressed textures are decoded into a format supported by this renderer.
 export function useSceneModel(path: string) {
@@ -14,7 +15,13 @@ export function useSceneModel(path: string) {
   if (!loader) {
     const textures = new KTX2Loader().setTranscoderPath("/models/basis/").setWorkerLimit(1);
     textures.detectSupport(gl);
-    loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(textures);
+    // Compatible canvases can reuse the already decoded model and textures.
+    const format = JSON.stringify(textures.workerConfig);
+    loader = loadersByFormat.get(format);
+    if (!loader) {
+      loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(textures);
+      loadersByFormat.set(format, loader);
+    }
     loaders.set(gl, loader);
   }
   return useLoader(loader, path).scene;

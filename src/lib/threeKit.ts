@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { isLiteDevice } from "./sceneMath";
+export { clamp, ss, lerp, isLiteDevice } from "./sceneMath";
 
 /** Two staggered rows of rubber lugs, batched into one draw per wheel. */
 export function makeTireTreads(radius: number, width: number) {
@@ -36,25 +38,11 @@ export interface ThemeColors {
   sulfur: string;
 }
 
-export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-export const ss = (t: number) => t * t * (3 - 2 * t);
-export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
 export function skipRS(W: number, H: number, r: DOMRect) {
   return (
     W > 1 &&
     Math.abs(r.width - W) < 1 &&
     Math.abs(r.height - H) < Math.max(140, H * 0.2)
-  );
-}
-
-export function isLiteDevice() {
-  if (typeof window === "undefined") return false;
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  return (
-    window.matchMedia("(pointer: coarse)").matches ||
-    window.innerWidth <= 860 ||
-    (!!nav.deviceMemory && nav.deviceMemory <= 4)
   );
 }
 

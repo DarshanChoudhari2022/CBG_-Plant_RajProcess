@@ -3,6 +3,7 @@ import { Carlito, IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
 import Script from "next/script";
 import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import "./globals.css";
+import "./presentation.css";
 
 const carlito = Carlito({
   weight: ["400", "700"],

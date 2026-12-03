@@ -1,0 +1,620 @@
+"use client";
+
+import { useInspectionCamera } from "./r3f/useInspectionCamera";
+import { Tractor } from "./r3f/Tractor";
+
+import { Suspense, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { SceneLabel } from "./r3f/SceneLabel";
+import * as THREE from "three";
+import { clamp, lerp, ss } from "@/lib/threeKit";
+import { createTerrainPBR } from "@/lib/pbrTextures";
+import { StudioEnvironment } from "./r3f/StudioEnvironment";
+import { FEED6 } from "./feedstockData";
+
+import { bulkPileGeometry } from "@/lib/bulkPile";
+import { napierClumpGeometry } from "@/lib/napierClump";
+import { strawSurface } from "@/lib/strawSurface";
+import { createDischarge, MaterialDischarge } from "./r3f/MaterialDischarge";
+
+const RS = 13;
+
+function FeedHeap({ k }: { k: string }) {
+  const leaves = useMemo(() => k === "napier" ? napierClumpGeometry() : undefined, [k]);
+  const straw = useMemo(() => k === "paddy" ? strawSurface() : undefined, [k]);
+  const pile = useMemo(() => bulkPileGeometry(1.6, 1.2, 1.4, k.length), [k]);
+  const maps = useMemo(() => createTerrainPBR(k === "napier" || k === "agri" ? "grass" : "soil", 1.5), [k]);
+  const h = (a: number, b: number) => {
+    const s = Math.sin(a * 91.7 + b * 47.3) * 43758.5;
+    return s - Math.floor(s);
+  };
+
+  if (k === "napier") {
+    return (
+      <group>
+        <mesh geometry={pile} scale={[1,1,1]} position={[0,0.01,0]} castShadow receiveShadow>
+          <meshStandardMaterial {...maps} vertexColors color="#9cad54" roughness={0.86} />
+        </mesh>
+        {Array.from({ length: 7 }).map((_, i) => {
+          const a = (i / 7) * 6.28;
+          const ht = 2.2 + h(i, 1) * 0.6;
+          return (
+            <mesh
+              key={i}
+              position={[Math.cos(a) * 0.5 - 1.4, 0.03, Math.sin(a) * 0.5 + 0.6]}
+              rotation={[0, a, (h(i, 2) - 0.5) * 0.15]} scale={[0.85,ht,0.85]} geometry={leaves}
+              castShadow
+            >
+              <meshStandardMaterial vertexColors side={THREE.DoubleSide} color="#69973f" roughness={0.77} />
+            </mesh>
+          );
+        })}
+      </group>
+    );
+  }
+
+  if (k === "paddy") {
+    const bales: { pos: [number, number, number]; alt: boolean }[] = [];
+    for (let l = 0; l < 3; l++)
+      for (let i = 0; i < 3 - l; i++)
+        for (let j = 0; j < 2; j++) {
+          bales.push({
+            pos: [(i - (2 - l) / 2) * 1.15, 0.28 + l * 0.56, (j - 0.5) * 0.65],
+            alt: (i + j + l) % 2 === 1,
+          });
+        }
+    return (
+      <group>
+        {bales.map((b, idx) => (
+          <mesh key={idx} position={b.pos} castShadow receiveShadow>
+            <boxGeometry args={[1.1, 0.55, 0.6]} />
+            <meshStandardMaterial
+              map={straw} bumpMap={straw} bumpScale={0.022}
+              color={b.alt ? "#dfc391" : "#f7e7c1"}
+              roughness={0.88}
+            />
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+
+  if (k === "agri") {
+    return (
+      <group>
+        <mesh geometry={pile} scale={[1,0.9,1]} position={[0,0.01,0]} castShadow receiveShadow>
+          <meshStandardMaterial {...maps} vertexColors color="#dabb92" roughness={0.86} />
+        </mesh>
+        {Array.from({ length: 9 }).map((_, i) => (
+          <mesh
+            key={i}
+            position={[(h(i, 3) - 0.5) * 2.2, 0.08, (h(i, 4) - 0.5) * 2.2 + 1.4]}
+            rotation={[0, h(i, 5) * 3, 0]}
+            castShadow
+          >
+            <boxGeometry args={[1.3, 0.06, 0.12]} />
+            <meshStandardMaterial
+              color={i % 3 ? "#c8b06a" : "#8a6a33"}
+              roughness={0.85}
+            />
+          </mesh>
+        ))}
+        {Array.from({ length: 5 }).map((_, i) => (
+          <mesh
+            key={`c-${i}`}
+            position={[(h(i, 6) - 0.5) * 1.6 - 1.6, 0.12, (h(i, 7) - 0.5) * 1.4]}
+            rotation={[0, h(i, 8) * 3, Math.PI / 2]}
+            castShadow
+          >
+            <cylinderGeometry args={[0.12, 0.12, 0.5, 8]} />
+            <meshStandardMaterial color="#d9b24a" roughness={0.78} />
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+
+  if (k === "pm") {
+    return (
+      <group>
+        <mesh geometry={pile} scale={[1,1,1]} position={[0,0.01,0]} castShadow receiveShadow>
+          <meshStandardMaterial {...maps} vertexColors color="#ac8869" roughness={0.86} />
+        </mesh>
+        <mesh position={[1.5, 0.35, 0.8]} castShadow receiveShadow>
+          <coneGeometry args={[1.0, 0.7, 12]} />
+          <meshStandardMaterial color="#5d4129" roughness={0.92} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (k === "dung") {
+    return (
+      <group>
+        <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[1.5, 1.7, 0.45, 16]} />
+          <meshStandardMaterial color="#6a5730" roughness={0.9} />
+        </mesh>
+        <mesh geometry={pile} scale={[0.72,0.5,0.72]} position={[0,0.42,0]} castShadow receiveShadow>
+          <meshStandardMaterial {...maps} vertexColors color="#96875f" roughness={0.86} />
+        </mesh>
+        <mesh position={[0, 0.25, -1.9]} castShadow>
+          <boxGeometry args={[2.4, 0.5, 0.12]} />
+          <meshStandardMaterial color="#9fb3a8" roughness={0.6} />
+        </mesh>
+        <mesh position={[0, 0.25, 1.9]} castShadow>
+          <boxGeometry args={[2.4, 0.5, 0.12]} />
+          <meshStandardMaterial color="#9fb3a8" roughness={0.6} />
+        </mesh>
+      </group>
+    );
+  }
+
+  const BC = ["#2f6db3", "#d14b3d", "#e8e2d0", "#3c9a4f", "#222222", "#e0b43a"];
+  return (
+    <group>
+      <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
+        <boxGeometry args={[2.2, 1.1, 1.3]} />
+        <meshStandardMaterial color="#56706a" roughness={0.75} />
+      </mesh>
+      {Array.from({ length: 14 }).map((_, i) => (
+        <mesh
+          key={i}
+          position={[
+            (h(i, 1) - 0.5) * 1.9,
+            1.15 + h(i, 2) * 0.35,
+            (h(i, 3) - 0.5) * 1.0,
+          ]}
+          castShadow
+        >
+          <icosahedronGeometry args={[0.28 + h(i, 9) * 0.12, 0]} />
+          <meshStandardMaterial color={BC[i % 6]} roughness={0.55} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export function FeedsWorld({
+  fSel,
+  fUser,
+  onAutoSelect,
+  inspecting,
+}: {
+  fSel: number;
+  fUser: boolean;
+  inspecting: boolean;
+  onAutoSelect: (idx: number) => void;
+}) {
+  const placeCamera = useInspectionCamera(inspecting);
+  const groundPBR = useMemo(() => createTerrainPBR("grass", 40), []);
+  const padPBR = useMemo(() => createTerrainPBR("concrete", 4), []);
+
+  const domeRef = useRef<THREE.Mesh>(null);
+  const ag1Ref = useRef<THREE.Group>(null);
+  const ag2Ref = useRef<THREE.Group>(null);
+  const mixerRefs = useRef<(THREE.Group | null)[]>([]);
+  const tractorRefs = useRef<(THREE.Group | null)[]>([]);
+  const loadRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const beds = useRef<(THREE.Group | null)[]>([]);
+  const dischargeFrame = useRef<THREE.Group>(null);
+  const discharge = useMemo(createDischarge, []);
+  const loadShape = useMemo(() => bulkPileGeometry(0.71,0.48,0.48), []);
+  const ringRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const bubRefs = useRef<(THREE.Mesh | null)[]>([]);
+
+  const camP = useRef(new THREE.Vector3(0, 16, 30));
+  const camL = useRef(new THREE.Vector3(0, 1, 0));
+  const tP = useRef(new THREE.Vector3());
+  const tL = useRef(new THREE.Vector3());
+  const orbRef = useRef(0);
+  const autoRef = useRef(0);
+  const firstRef = useRef(true);
+
+  const stations = useMemo(
+    () =>
+      FEED6.map((f, i) => {
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+        return {
+          ...f,
+          i,
+          a,
+          ca: Math.cos(a),
+          sa: Math.sin(a),
+        };
+      }),
+    []
+  );
+
+  useFrame((state, delta) => {
+    const dt = Math.min(0.05, delta) * 0.5;
+    const t = state.clock.elapsedTime * 0.5;
+    if (!inspecting) orbRef.current += dt * 0.07;
+
+    if (!fUser && !inspecting) {
+      autoRef.current += dt;
+      if (autoRef.current > 3.2) {
+        autoRef.current = 0;
+        onAutoSelect((fSel + 1) % 6);
+      }
+    }
+
+    if (domeRef.current) {
+      domeRef.current.scale.y = 0.55 + 0.04 * Math.sin(t * 1.3);
+    }
+    if (ag1Ref.current) ag1Ref.current.rotation.y += dt * 1.6;
+    if (ag2Ref.current) ag2Ref.current.rotation.y += dt * 1.6;
+    mixerRefs.current.forEach((m) => {
+      if (m) m.rotation.x += dt * 9;
+    });
+
+    bubRefs.current.forEach((b, i) => {
+      if (!b) return;
+      const q = (t * 0.25 + i / 10) % 1;
+      b.position.set(
+        Math.cos(i * 2.4) * 1.6,
+        3.6 + q * 3.2,
+        Math.sin(i * 2.4) * 1.6
+      );
+      b.scale.setScalar(1 - q * 0.6);
+    });
+
+    discharge.emitting = false;
+    stations.forEach((s, i) => {
+      const q = (((t * 0.09 + i / 6) % 1) + 1) % 1;
+      let r: number;
+      if (q < 0.45) {
+        r = lerp(10.6, 6.72, ss(q / 0.45));
+      } else if (q < 0.55) {
+        r = 6.72;
+      } else {
+        r = lerp(6.72, 10.6, ss((q - 0.55) / 0.45));
+      }
+      const tr = tractorRefs.current[i];
+      if (tr) {
+        tr.position.set(s.ca * r, 0, s.sa * r);
+        tr.rotation.y = -s.a;
+      }
+      const ld = loadRefs.current[i];
+      if (ld) {
+        const full = 1 - ss(clamp((q - 0.47) / 0.055));
+        ld.scale.y = Math.max(0.02, full);
+        ld.visible = full > 0.01;
+      }
+      const bed = beds.current[i];
+      if (bed) bed.rotation.z = 0.85 * ss(clamp((q-0.45)/0.025)) * (1-ss(clamp((q-0.525)/0.025)));
+      if (q > 0.47 && q < 0.525 && dischargeFrame.current) {
+        dischargeFrame.current.rotation.y = -s.a;
+        dischargeFrame.current.position.set(s.ca*3.92,0.08,s.sa*3.92);
+        discharge.batch = i;
+        discharge.color = s.c;
+        discharge.outlet.set(0,0.86,0);
+        discharge.velocity.set(-0.55,-0.3,0);
+        discharge.emitting = true;
+      }
+      const rg = ringRefs.current[i];
+      if (rg) {
+        const mat = rg.material as THREE.MeshBasicMaterial;
+        mat.opacity = lerp(mat.opacity, i === fSel ? 0.9 : 0, Math.min(1, dt * 6));
+      }
+    });
+
+    if (fUser && fSel >= 0) {
+      const s = stations[fSel];
+      const a = s.a + 0.38;
+      tP.current.set(Math.cos(a) * (RS + 10), 8.5, Math.sin(a) * (RS + 10));
+      tL.current.set(s.ca * RS * 0.8, 1.2, s.sa * RS * 0.8);
+    } else {
+      const aspect = state.size.width / Math.max(1, state.size.height);
+      const rr = 31 * Math.max(1, 1.5 / Math.max(0.3, aspect));
+      tP.current.set(
+        Math.cos(orbRef.current) * rr,
+        (17 * rr) / 31,
+        Math.sin(orbRef.current) * rr
+      );
+      tL.current.set(0, 1, 0);
+    }
+
+    const k = firstRef.current ? 1 : 1 - Math.exp(-dt * 2.2);
+    firstRef.current = false;
+    camP.current.lerp(tP.current, k);
+    camL.current.lerp(tL.current, k);
+    placeCamera(camP.current, camL.current);
+  });
+
+  return (
+    <>
+      <StudioEnvironment sunPosition={[-16, 24, 18]} shadowBounds={22} fogNear={55} fogFar={145} />
+
+      {/* Ground & Concrete Pad */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
+        <planeGeometry args={[280, 280]} />
+        <meshStandardMaterial
+          map={groundPBR.map}
+          normalMap={groundPBR.normalMap}
+          roughnessMap={groundPBR.roughnessMap}
+          roughness={0.9}
+        />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
+        <circleGeometry args={[5.6, 48]} />
+        <meshStandardMaterial
+          map={padPBR.map}
+          normalMap={padPBR.normalMap}
+          roughnessMap={padPBR.roughnessMap}
+          roughness={0.85}
+        />
+      </mesh>
+
+      {/* Center Patented CSTR Digester */}
+      <group>
+        <mesh position={[0, 1.5, 0]}>
+          <cylinderGeometry args={[3.2, 3.2, 3, 48]} />
+          <meshPhysicalMaterial
+            color="#e6f2ef"
+            transparent
+            opacity={0.28}
+            roughness={0.12}
+            metalness={0.05}
+            clearcoat={1}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+        <mesh position={[0, 0.06, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[3.3, 3.3, 0.12, 48]} />
+          <meshStandardMaterial color="#14302b" metalness={0.45} roughness={0.45} />
+        </mesh>
+        {[3.0, 0.18].map((y) => (
+          <mesh key={y} position={[0, y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[3.22, 0.08, 8, 48]} />
+            <meshStandardMaterial color="#14302b" metalness={0.5} roughness={0.4} />
+          </mesh>
+        ))}
+        {Array.from({ length: 8 }).map((_, k) => {
+          const a = (k / 8) * Math.PI * 2;
+          return (
+            <mesh
+              key={k}
+              position={[Math.cos(a) * 3.22, 1.5, Math.sin(a) * 3.22]}
+              castShadow
+            >
+              <boxGeometry args={[0.1, 3, 0.1]} />
+              <meshStandardMaterial color="#14302b" metalness={0.5} roughness={0.4} />
+            </mesh>
+          );
+        })}
+
+        {/* Slurry */}
+        <mesh position={[0, 1.15, 0]}>
+          <cylinderGeometry args={[3.08, 3.08, 2.2, 40]} />
+          <meshStandardMaterial
+            color="#7a5426"
+            transparent
+            opacity={0.45}
+            roughness={0.7}
+            depthWrite={false}
+          />
+        </mesh>
+
+        {/* Central Shaft + Drive */}
+        <mesh position={[0, 3.0, 0]} castShadow>
+          <cylinderGeometry args={[0.09, 0.09, 5.6, 12]} />
+          <meshStandardMaterial color="#9aa5a8" metalness={0.8} roughness={0.28} />
+        </mesh>
+        <mesh position={[0, 5.1, 0]} castShadow>
+          <boxGeometry args={[0.8, 0.5, 0.8]} />
+          <meshStandardMaterial color="#2f4f8f" metalness={0.35} roughness={0.45} />
+        </mesh>
+        <mesh position={[0, 5.7, 0]} castShadow>
+          <cylinderGeometry args={[0.3, 0.3, 0.7, 16]} />
+          <meshStandardMaterial color="#2f5fb3" metalness={0.4} roughness={0.4} />
+        </mesh>
+
+        {/* Central Agitators */}
+        {[0.7, 1.7].map((y, idx) => (
+          <group
+            key={y}
+            position={[0, y, 0]}
+            ref={idx === 0 ? ag1Ref : ag2Ref}
+          >
+            {[0, 1, 2].map((k) => (
+              <group key={k} rotation={[0, k * 2.094, 0]}>
+                <mesh position={[0.7, 0, 0]} rotation={[0.35, 0, 0]} castShadow>
+                  <boxGeometry args={[1.2, 0.06, 0.36]} />
+                  <meshStandardMaterial color="#c47d14" metalness={0.3} roughness={0.45} />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        ))}
+
+        {/* 4 Submersible Mixers */}
+        {[45, 135, 225, 315].map((d, idx) => {
+          const a = (d * Math.PI) / 180;
+          const r = 2.35;
+          return (
+            <group
+              key={d}
+              position={[Math.cos(a) * r, 0, Math.sin(a) * r]}
+              rotation={[0, -a, 0]}
+            >
+              <mesh position={[0, 2.25, 0]} castShadow>
+                <cylinderGeometry args={[0.05, 0.05, 3.9, 10]} />
+                <meshStandardMaterial color="#14302b" metalness={0.6} roughness={0.35} />
+              </mesh>
+              <mesh position={[0.35, 0.55, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+                <cylinderGeometry args={[0.2, 0.2, 0.6, 14]} />
+                <meshStandardMaterial color="#c47d14" metalness={0.35} roughness={0.4} />
+              </mesh>
+              <group
+                position={[0.7, 0.55, 0]}
+                ref={(el) => {
+                  mixerRefs.current[idx] = el;
+                }}
+              >
+                {[0, 1, 2].map((b) => (
+                  <mesh
+                    key={b}
+                    position={[0, Math.cos(b * 2.09) * 0.18, Math.sin(b * 2.09) * 0.18]}
+                    rotation={[b * 2.09, 0, 0]}
+                  >
+                    <boxGeometry args={[0.04, 0.38, 0.13]} />
+                    <meshStandardMaterial color="#c9ced0" metalness={0.8} roughness={0.25} />
+                  </mesh>
+                ))}
+              </group>
+            </group>
+          );
+        })}
+
+        {/* Gas Dome */}
+        <mesh ref={domeRef} position={[0, 3.05, 0]} castShadow>
+          <sphereGeometry args={[3.2, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshPhysicalMaterial
+            color="#0878b8"
+            transparent
+            opacity={0.55}
+            roughness={0.2}
+            clearcoat={0.8}
+            depthWrite={false}
+          />
+        </mesh>
+
+        {/* Methane Bubbles */}
+        {Array.from({ length: 10 }).map((_, i) => (
+          <mesh
+            key={i}
+            ref={(el) => {
+              bubRefs.current[i] = el;
+            }}
+          >
+            <sphereGeometry args={[0.16, 10, 8]} />
+            <meshStandardMaterial
+              color="#4cc2ff"
+              emissive="#0878b8"
+              emissiveIntensity={0.4}
+              transparent
+              opacity={0.78}
+            />
+          </mesh>
+        ))}
+
+        {/* 1 kg CBG Cascade */}
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[4.3, 1.1, -0.8 + i * 0.8]} castShadow>
+            <cylinderGeometry args={[0.32, 0.32, 2.2, 18]} />
+            <meshStandardMaterial color="#0878b8" metalness={0.35} roughness={0.35} />
+          </mesh>
+        ))}
+        <mesh position={[3.0, 3.4, 0]} rotation={[0, 0, Math.PI / 2.6]} castShadow>
+          <cylinderGeometry args={[0.08, 0.08, 3.2, 10]} />
+          <meshStandardMaterial color="#9aa5a8" metalness={0.8} roughness={0.25} />
+        </mesh>
+
+        <SceneLabel position={[0, 7.6, 0]} className="f3lab h3ov dim" text="Patented CSTR · central agitator + 4 submersible mixers" />
+        <SceneLabel position={[4.3, 2.7, 0]} className="f3lab h3ov lane" text="1 kg CBG" />
+      </group>
+
+      {/* 6 Feedstock Stations + Shuttling Tractors */}
+      <group ref={dischargeFrame}>
+        <MaterialDischarge stream={discharge} width={1.35} depth={1.15} size={0.065} />
+      </group>
+      {stations.map((s, i) => {
+        const on = i === fSel;
+        return (
+          <group key={s.k}>
+            <group
+              position={[s.ca * RS, 0, s.sa * RS]}
+              rotation={[0, -s.a + Math.PI / 2, 0]}
+            >
+              <FeedHeap k={s.k} />
+            </group>
+
+            {/* Road */}
+            <mesh position={[s.ca*3.92,0.28,s.sa*3.92]} rotation={[0,-s.a+Math.PI/4,0]} castShadow>
+              <cylinderGeometry args={[0.85,0.46,0.48,4,1,true]} />
+              <meshStandardMaterial color="#73807e" metalness={0.64} roughness={0.46} side={THREE.DoubleSide} />
+            </mesh>
+            <mesh
+              position={[s.ca * 8.2, 0.015, s.sa * 8.2]}
+              rotation={[-Math.PI / 2, 0, -s.a]}
+              receiveShadow
+            >
+              <planeGeometry args={[7.4, 1.7]} />
+              <meshStandardMaterial color="#b7c6be" roughness={0.9} />
+            </mesh>
+
+            {/* Selection Ring */}
+            <mesh
+              ref={(el) => {
+                ringRefs.current[i] = el;
+              }}
+              position={[s.ca * RS, 0.05, s.sa * RS]}
+              rotation={[-Math.PI / 2, 0, 0]}
+            >
+              <ringGeometry args={[2.6, 2.9, 44]} />
+              <meshBasicMaterial
+                color="#0878b8"
+                transparent
+                opacity={0}
+                side={THREE.DoubleSide}
+                depthWrite={false}
+              />
+            </mesh>
+
+            {/* Tractor + Trailer */}
+            <group
+              ref={(el) => {
+                tractorRefs.current[i] = el;
+              }}
+            >
+              {[
+                
+                [-2.0, 0.38, 0.62],
+                [-2.0, 0.38, -0.62],
+              ].map(([wx, wy, wz], wi) => (
+                <mesh
+                  key={wi}
+                  position={[wx, wy, wz]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                  castShadow
+                >
+                  <cylinderGeometry args={[wy, wy, 0.28, 18]} />
+                  <meshStandardMaterial color="#14302b" roughness={0.8} />
+                </mesh>
+              ))}
+              <Suspense fallback={null}><Tractor distant /></Suspense>
+              <mesh position={[-2.0, 0.75, 0]} castShadow>
+                <boxGeometry args={[1.5, 0.12, 1.1]} />
+                <meshStandardMaterial color="#14302b" roughness={0.5} />
+              </mesh>
+              <group position={[-2.8,0.84,0]} ref={el => { beds.current[i]=el; }}>
+                <mesh position={[0.75,0,0]} castShadow>
+                  <boxGeometry args={[1.54,0.08,1.14]} />
+                  <meshStandardMaterial color="#697a75" metalness={0.58} roughness={0.5} />
+                </mesh>
+                {[-1,1].map(side => <mesh key={side} position={[0.75,0.19,side*0.56]} castShadow>
+                  <boxGeometry args={[1.54,0.38,0.045]} />
+                  <meshStandardMaterial color="#849587" metalness={0.52} roughness={0.5} />
+                </mesh>)}
+              <mesh
+                ref={(el) => {
+                  loadRefs.current[i] = el;
+                }}
+                geometry={loadShape}
+                position={[0.76,0.045,0]}
+                castShadow
+              >
+                <meshStandardMaterial color={s.c} vertexColors roughness={0.85} />
+              </mesh>
+              </group>
+            </group>
+
+            <SceneLabel position={[s.ca * RS, on ? 3.6 : 3.1, s.sa * RS]} className={`f3lab h3ov ${on ? "dark" : "dim"}`} text={`${s.n} · ${s.r} kg`} />
+          </group>
+        );
+      })}
+    </>
+  );
+}

@@ -47,10 +47,10 @@ export function SmoothScrollProvider({
     ).matches;
 
     const instance = new Lenis({
-      lerp: reduce ? 1 : 0.16,
+      lerp: reduce ? 1 : 0.10,
       smoothWheel: !reduce,
-      wheelMultiplier: 1.25,
-      touchMultiplier: 1.5,
+      wheelMultiplier: 0.82,
+      touchMultiplier: 1,
       autoRaf: false,
     });
 
@@ -83,10 +83,12 @@ export function SmoothScrollProvider({
         l.scrollTo(target, {
           offset: options?.offset ?? 0,
           duration: options?.duration ?? 0.75,
-          immediate: options?.immediate ?? false,
+          immediate: options?.immediate ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         });
       } else if (typeof target === "number") {
-        window.scrollTo({ top: target, behavior: "smooth" });
+        window.scrollTo({ top: target });
+      } else {
+        (typeof target === "string" ? document.querySelector(target) : target)?.scrollIntoView();
       }
     },
     []

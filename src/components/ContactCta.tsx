@@ -23,7 +23,7 @@ export function ContactCta() {
   };
 
   return (
-    <section className="cta">
+    <section className="cta" id="contact">
       <div className="wrap">
         <div className="ctaLogo">
           {/* eslint-disable-next-line @next/next/no-img-element */}

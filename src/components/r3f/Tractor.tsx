@@ -8,15 +8,19 @@ export function Tractor({ distant = false }: { distant?: boolean }) {
   const vehicle = useMemo(() => makeVehicle(source, 0.76), [source]);
   const previous = useRef<Vector3 | null>(null);
   const point = useRef(new Vector3());
+  const forward = useRef(new Vector3());
+  const travel = useRef(new Vector3());
   const baseRotation = useRef({ x: 0, z: 0 });
 
   useFrame(({ clock }, delta) => {
     vehicle.model.getWorldPosition(point.current);
     let speed = 0;
     if (previous.current) {
-      const dist = point.current.distanceTo(previous.current);
-      vehicle.roll(dist);
-      speed = dist / Math.max(0.001, delta);
+      vehicle.model.getWorldDirection(forward.current);
+      const distance = travel.current.subVectors(point.current, previous.current).dot(forward.current);
+      // A jump between tour stops repositions the rig instantly.
+      if (Math.abs(distance) < 2) vehicle.roll(distance);
+      speed = Math.abs(distance) / Math.max(0.001, delta);
       previous.current.copy(point.current);
     } else {
       previous.current = point.current.clone();

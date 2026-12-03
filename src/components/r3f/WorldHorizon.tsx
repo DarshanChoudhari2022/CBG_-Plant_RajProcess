@@ -19,11 +19,10 @@ function hash2(x: number, z: number) {
  * - Rolling distant hills & mountain ridges
  * - Patchwork neighbouring farm plots with raised earthen bunds (medh)
  * - Realistic plane-tree.glb trees swaying in the wind
- * - Drifting 3D clouds & sun-lit atmospheric motes
+ * - Sun-lit atmospheric motes against the photographic sky
  */
 export function WorldHorizon({ innerRadius = 56 }: { innerRadius?: number }) {
   const lite = isLiteDevice();
-  const cloudsRef = useRef<THREE.Group>(null);
   const motesRef = useRef<THREE.InstancedMesh>(null);
   const treeGroupRef = useRef<THREE.Group>(null);
   const treeSource = useSceneModel("/models/plane-tree.glb");
@@ -127,23 +126,6 @@ export function WorldHorizon({ innerRadius = 56 }: { innerRadius?: number }) {
     return items;
   }, [innerRadius, lite, treeSource]);
 
-  // 3. Drifting 3D clouds
-  const clouds = useMemo(() => {
-    const count = lite ? 10 : 18;
-    return Array.from({ length: count }, (_, i) => {
-      const a = (i / count) * PI * 2;
-      const r = 92 + hash2(i, 11) * 95;
-      return {
-        x: Math.cos(a) * r,
-        y: 46 + hash2(i, 12) * 22,
-        z: Math.sin(a) * r,
-        sx: 12 + hash2(i, 13) * 14,
-        sy: 3.4 + hash2(i, 14) * 2.5,
-        sz: 7 + hash2(i, 15) * 7,
-      };
-    });
-  }, [lite]);
-
   // 4. Atmospheric golden-hour dust/pollen motes
   const moteCount = lite ? 45 : 110;
   const moteData = useMemo(() => {
@@ -167,11 +149,6 @@ export function WorldHorizon({ innerRadius = 56 }: { innerRadius?: number }) {
       const tr = treeClones[i];
       tr.obj.rotation.z = Math.sin(t * 0.9 + tr.phase) * 0.022;
       tr.obj.rotation.x = Math.cos(t * 0.7 + tr.phase) * 0.015;
-    }
-
-    // Drift clouds slowly across sky
-    if (cloudsRef.current) {
-      cloudsRef.current.rotation.y = t * 0.008;
     }
 
     // Floating sun-lit atmospheric motes
@@ -201,36 +178,6 @@ export function WorldHorizon({ innerRadius = 56 }: { innerRadius?: number }) {
       <group ref={treeGroupRef}>
         {treeClones.map((tr, i) => (
           <primitive key={i} object={tr.obj} />
-        ))}
-      </group>
-
-      {/* Drifting 3D cloud clusters */}
-      <group ref={cloudsRef}>
-        {clouds.map((c, idx) => (
-          <group key={idx} position={[c.x, c.y, c.z]}>
-            <mesh scale={[c.sx, c.sy, c.sz]}>
-              <sphereGeometry args={[1, 10, 8]} />
-              <meshStandardMaterial
-                color="#fffaf2"
-                roughness={1}
-                metalness={0}
-                transparent
-                opacity={0.78}
-                depthWrite={false}
-              />
-            </mesh>
-            <mesh position={[c.sx * 0.45, -c.sy * 0.18, c.sz * 0.2]} scale={[c.sx * 0.7, c.sy * 0.78, c.sz * 0.75]}>
-              <sphereGeometry args={[1, 10, 8]} />
-              <meshStandardMaterial
-                color="#f5efe6"
-                roughness={1}
-                metalness={0}
-                transparent
-                opacity={0.72}
-                depthWrite={false}
-              />
-            </mesh>
-          </group>
         ))}
       </group>
 

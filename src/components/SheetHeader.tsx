@@ -1,6 +1,7 @@
 "use client";
 
 import { useSmoothScroll } from "./SmoothScrollProvider";
+import { useState } from "react";
 
 const NAV_LINKS = [
   { label: "Feedstocks", href: "#feeds" },
@@ -13,6 +14,7 @@ const NAV_LINKS = [
 
 export function SheetHeader() {
   const { scrollTo } = useSmoothScroll();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <header className="sheet">
@@ -31,7 +33,13 @@ export function SheetHeader() {
           />
         </a>
 
-        <nav className="sheetNav" aria-label="Portal stages">
+        <button type="button" className="menuToggle" aria-expanded={menuOpen} aria-controls="process-nav"
+          onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? "Close ×" : "Menu ☰"}</button>
+        <nav className="sheetNav" id="process-nav" data-open={menuOpen} aria-label="Portal stages"
+          onKeyDown={event => { if (event.key === "Escape") {
+            setMenuOpen(false);
+            document.querySelector<HTMLButtonElement>(".menuToggle")?.focus();
+          } }}>
           {NAV_LINKS.map((item) => (
             <a
               key={item.href}
@@ -39,6 +47,7 @@ export function SheetHeader() {
               className={item.href === "#contact" ? "navCta" : undefined}
               onClick={(e) => {
                 e.preventDefault();
+                setMenuOpen(false);
                 scrollTo(item.href, { duration: 0.75, offset: -72 });
               }}
             >

@@ -32,7 +32,7 @@ export function Hero() {
 
       // GPU-accelerated GSAP ScrollTrigger parallax
       gsap.to(l1Ref.current, {
-        x: -110,
+        x: -16,
         ease: "none",
         scrollTrigger: {
           trigger: hero,
@@ -42,7 +42,7 @@ export function Hero() {
         },
       });
       gsap.to(l2Ref.current, {
-        x: 110,
+        x: 16,
         ease: "none",
         scrollTrigger: {
           trigger: hero,
@@ -86,9 +86,12 @@ export function Hero() {
           </b>{" "}
           into vehicle-grade fuel and <b>Haritvam</b> organic fertiliser.
         </p>
-        <div className="cue">
-          <i />
-          Scroll to grow the crop, then run the plant
+        <div className="heroActions">
+          <a className="storyButton" href="#feeds" onClick={(event) => {
+            event.preventDefault();
+            scrollTo("#feeds", { offset: -72, duration: 1.1 });
+          }}>Explore the process <span aria-hidden="true">↓</span></a>
+          <span className="cue">Scroll to grow the crop, then run the plant</span>
         </div>
       </div>
       <figure className="plantPortrait" ref={portraitRef}>
@@ -99,6 +102,7 @@ export function Hero() {
           sizes="(max-width: 860px) 100vw, 48vw"
           priority
         />
+        <figcaption><span>Raj Clean Energy · Satara</span><strong>12 TPD CBG plant</strong></figcaption>
       </figure>
       <div className="offer">
         <p className="oTag">Your CBG plant, by Raj Process</p>
