@@ -12,6 +12,7 @@ export function InspectionToggle({ active, onChange }: {
   const button = useRef<HTMLButtonElement>(null);
   const [spinning, setSpinning] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [rotated, setRotated] = useState(false);
   const [touring, setTouring] = useState(false);
   const [speed, setSpeed] = useState(1);
   const touringRef = useRef(false);
@@ -28,7 +29,18 @@ export function InspectionToggle({ active, onChange }: {
 
   useEffect(() => {
     const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const fs = Boolean(document.fullscreenElement);
+      setIsFullscreen(fs);
+      if (!fs) {
+        setRotated(false);
+        const stage = rootRef.current?.closest(".stage, .feedsStage") as HTMLElement | null;
+        stage?.removeAttribute("data-rotated");
+        try {
+          (screen.orientation as ScreenOrientation & { unlock?: () => void })?.unlock?.();
+        } catch {
+          // Ignore unlock errors
+        }
+      }
     };
     const onTourState = (e: Event) => {
       const detail = (e as CustomEvent<{ touring: boolean }>).detail;
@@ -100,6 +112,48 @@ export function InspectionToggle({ active, onChange }: {
       }
     } catch {
       // Ignore if fullscreen is blocked by browser policy
+    }
+  };
+
+  const toggleRotatePhone = async () => {
+    const stage = rootRef.current?.closest(".stage, .feedsStage") as HTMLElement | null;
+    if (!stage) return;
+
+    if (rotated) {
+      setRotated(false);
+      stage.removeAttribute("data-rotated");
+      try {
+        (screen.orientation as ScreenOrientation & { unlock?: () => void })?.unlock?.();
+      } catch {
+        // Ignore
+      }
+      if (document.fullscreenElement) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          // Ignore
+        }
+      }
+      return;
+    }
+
+    try {
+      if (!document.fullscreenElement && stage.requestFullscreen) {
+        await stage.requestFullscreen();
+      }
+      const orient = screen.orientation as ScreenOrientation & {
+        lock?: (mode: string) => Promise<void>;
+      };
+      if (orient?.lock) {
+        await orient.lock("landscape");
+      } else {
+        stage.setAttribute("data-rotated", "true");
+      }
+      setRotated(true);
+    } catch {
+      // Fallback for iOS Safari / browsers that block orientation.lock
+      stage.setAttribute("data-rotated", "true");
+      setRotated(true);
     }
   };
 
@@ -201,6 +255,20 @@ export function InspectionToggle({ active, onChange }: {
             <span>{speed}× Speed</span>
           </button>
         )}
+
+        <button
+          type="button"
+          className={`rotateBtn${rotated ? " isActive" : ""}`}
+          aria-pressed={rotated}
+          title={rotated ? "Exit landscape view" : "Rotate phone to landscape"}
+          onClick={toggleRotatePhone}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+            <rect x="6" y="3" width="12" height="18" rx="2" />
+            <path d="M12 17h.01" />
+          </svg>
+          <span>{rotated ? "Portrait" : "Rotate"}</span>
+        </button>
 
         <button
           type="button"

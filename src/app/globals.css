@@ -744,6 +744,15 @@ html.lenis, html.lenis body {
   .line .val { font-size:20px; }
   footer { padding-block:18px 80px; font-size:11px; line-height:1.6; text-align:center; }
 }
+.rotateBtn { display:none !important; }
+@media (max-width:860px) {
+  .rotateBtn { display:inline-flex !important; }
+}
+.stage[data-rotated="true"],.feedsStage[data-rotated="true"] {
+  position:fixed !important; inset:0 !important; z-index:60 !important;
+  width:100vh !important; height:100vw !important; max-height:none !important;
+  transform:rotate(90deg) translateY(-100%); transform-origin:top left;
+}
 .lenis.lenis-stopped {
   overflow: clip;
 }
