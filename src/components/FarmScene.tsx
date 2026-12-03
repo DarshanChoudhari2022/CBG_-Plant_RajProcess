@@ -600,8 +600,8 @@ function FarmWorld({
       <StudioEnvironment
         sunPosition={[-14, 26, 14]}
         shadowBounds={26}
-        fogNear={55}
-        fogFar={140}
+        fogNear={120}
+        fogFar={280}
       />
 
       {/* Surrounding Ground + Road */}

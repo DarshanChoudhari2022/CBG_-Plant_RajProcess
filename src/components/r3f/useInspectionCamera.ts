@@ -37,8 +37,8 @@ export function useInspectionCamera(inspecting: boolean) {
     controls.rotateSpeed = 0.65;
     controls.zoomSpeed = 0.7;
     controls.maxPolarAngle = Math.PI * 0.485;
-    controls.minDistance = Math.max(2.2, camera.position.distanceTo(controls.target) * 0.3);
-    controls.maxDistance = camera.position.distanceTo(controls.target) * 2.8;
+    controls.minDistance = Math.max(2.5, camera.position.distanceTo(controls.target) * 0.35);
+    controls.maxDistance = Math.min(72, camera.position.distanceTo(controls.target) * 2.2);
     controls.update();
     orbit.current = controls;
     canvas.tabIndex = 0;

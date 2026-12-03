@@ -18,16 +18,16 @@ interface StudioEnvironmentProps {
 export function StudioEnvironment({
   sunPosition = [-26, 17, 22],
   shadowBounds = 40,
-  fogNear = 95,
-  fogFar = 260,
-  fogColor = "#eef4f2",
+  fogNear = 125,
+  fogFar = 320,
+  fogColor = "#dce8ef",
 }: StudioEnvironmentProps) {
   const lite = isLiteDevice();
 
   return (
     <>
       <color attach="background" args={["#d7e8f0"]} />
-      <fog attach="fog" args={[fogColor, fogNear, Math.max(fogFar, 290)]} />
+      <fog attach="fog" args={[fogColor, Math.max(fogNear, 115), Math.max(fogFar, 300)]} />
       {/* Physical Rayleigh/Mie atmospheric sky */}
       <Sky
         distance={450000}
@@ -67,9 +67,9 @@ export function StudioEnvironment({
         <EffectComposer multisampling={4}>
           <Bloom
             mipmapBlur
-            luminanceThreshold={0.88}
-            luminanceSmoothing={0.22}
-            intensity={0.2}
+            luminanceThreshold={0.94}
+            luminanceSmoothing={0.2}
+            intensity={0.12}
           />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
           <Vignette eskil={false} offset={0.24} darkness={0.24} />
