@@ -36,6 +36,7 @@ export function SheetHeader() {
             <a
               key={item.href}
               href={item.href}
+              className={item.href === "#contact" ? "navCta" : undefined}
               onClick={(e) => {
                 e.preventDefault();
                 scrollTo(item.href, { duration: 0.85 });
