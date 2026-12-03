@@ -82,11 +82,11 @@ section.block { padding-block: clamp(44px,6vw,88px); }
 .stats .k { color: #c5d2d4; }
 .cta { background: var(--surface-dark); }
 .cta h2 { text-transform: none; letter-spacing: -.055em; line-height: .98; }
-.brandFooter { background: #10191d; color: #c5d0d1; text-align: left; padding-block: 24px 64px; }
-.brandFooter p { max-width: 110ch; margin-bottom: 0; }
+.brandFooter { background: #10191d; color: #c5d0d1; text-align: left; padding-block: 16px 24px; }
+.brandFooter p { max-width: 110ch; margin: 10px 0 0; font-size: 11px; line-height: 1.5; }
 .footerWordmark { display: flex; justify-content: space-between; align-items: center; color: #edf2eb; text-decoration: none;
-  font: 700 clamp(44px,10vw,150px)/1.15 var(--f-display); letter-spacing: -.065em; border-bottom: 1px solid #526269; padding-block: 6px 18px; transition: color .25s; }
-.footerWordmark span { font-size: .45em; transition: transform .25s; }
+  font: 700 clamp(22px,2.4vw,32px)/1.2 var(--f-display); letter-spacing: -.02em; border-bottom: 1px solid #526269; padding-block: 4px 10px; transition: color .25s; }
+.footerWordmark span { font-size: .75em; transition: transform .25s; }
 .footerWordmark:is(:hover,:focus-visible) { color: #a8cefc; }
 .footerWordmark:is(:hover,:focus-visible) span { transform: translateY(-5px); }
 .inspectLink, .assemblyDialog button { font: 600 14px var(--f-body); cursor: pointer; }

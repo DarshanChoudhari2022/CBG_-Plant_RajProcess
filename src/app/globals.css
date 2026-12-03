@@ -147,8 +147,8 @@ input[type=range]{width:100%;accent-color:var(--methane)}
 
 /* ---------- Contact ---------- */
 .cta{background:var(--ink);color:var(--paper)}
-.cta .wrap{padding-block:clamp(56px,8vw,96px);display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:end}
-.cta h2{font-family:var(--f-display);font-weight:900;font-size:clamp(48px,7.5vw,112px);line-height:.85;text-transform:uppercase;margin:0;text-wrap:balance}
+.cta .wrap{padding-block:clamp(32px,4.5vw,52px);display:grid;grid-template-columns:1.2fr 1fr;gap:28px;align-items:end}
+.cta h2{font-family:var(--f-display);font-weight:900;font-size:clamp(32px,4.2vw,56px);line-height:.92;text-transform:uppercase;margin:0;text-wrap:balance}
 .cta h2 span{color:var(--methane)}
 .lines{display:grid;gap:12px}
 .line{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid color-mix(in srgb,var(--paper) 30%,transparent);padding-top:12px;flex-wrap:wrap}
