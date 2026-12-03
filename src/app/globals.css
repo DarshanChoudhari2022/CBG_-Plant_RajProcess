@@ -707,15 +707,38 @@ html.lenis, html.lenis body {
 .cta .line button { background:var(--raj-blue); border:1px solid rgba(168,199,235,.65); color:#fff; border-radius:var(--radius-btn); padding:7px 14px; transition:background .2s ease, transform .15s ease; }
 .cta .line button:hover { background:var(--raj-hover); border-color:#ffffff; color:#ffffff; transform:translateY(-1px); }
 @media(max-width:860px){
-  .inspectionTools { top:7px; left:9px; }
-  .inspectionRow { padding:4px; gap:5px; }
-  .inspectionTools button { min-height:34px; padding:5px 10px; font-size:12.5px; }
-  .stage .hud { max-width:44%; font-size:9px; }
+  .sheet { padding-block:8px; }
+  .sheetTop { gap:8px; }
+  .logoBadge img { height:30px; }
+  .sheetNav { width:100%; overflow-x:auto; flex-wrap:nowrap; scrollbar-width:none; -webkit-overflow-scrolling:touch; gap:4px; padding-bottom:2px; }
+  .sheetNav::-webkit-scrollbar { display:none; }
+  .sheetNav a { flex:none; font-size:12.5px; padding:5px 10px; }
+  .hero { padding-block:16px; gap:16px; }
+  .hero h1 { font-size:clamp(32px,9.2vw,48px); }
+  .hero h1 .l { white-space:normal; }
+  .offer { padding:14px 16px; border-radius:10px; border-left:4px solid var(--raj-blue); }
+  .oGo a { width:100%; justify-content:center; }
+  .stage .inspectionTools { top:92px; left:8px; max-width:calc(100% - 16px); }
+  .stage:fullscreen .inspectionTools,.stage:fullscreen .hud { top:10px; }
+  .inspectionRow { padding:3px; gap:4px; }
+  .inspectionTools button { min-height:32px; padding:4px 9px; font-size:12px; }
+  .stage .hud { top:92px; right:8px; max-width:42%; font-size:9px; }
   .inspectionTools .inspectionHint { max-width:210px; font-size:11px; }
+  .stage .f3ov,.stage .gob { top:auto; bottom:8px; right:8px; left:auto; transform:scale(.84); transform-origin:bottom right; }
+  .feedsStage { height:68dvh; min-height:360px; }
+  .fchips { gap:5px; bottom:8px; }
+  .fchip { padding:4px 9px; font-size:12.5px; }
+  .fchip b,.fchip span { font-size:12.5px; }
+  body.inStage .tour { bottom:calc(44dvh + 14px); right:10px; padding:8px 14px; font-size:13px; }
+  body.inStage .wa { bottom:calc(44dvh + 62px); right:10px; width:40px; height:40px; }
   #farm .stage { display:grid; grid-template-rows:minmax(0,1fr) auto; }
   #farm .canvasWrap { position:relative; inset:auto; grid-row:1; }
-  #farm .copy { position:relative; inset:auto; width:100%; grid-row:2; max-height:40dvh; overflow:auto; background:var(--card); }
+  #farm .copy { position:relative; inset:auto; width:100%; grid-row:2; max-height:42dvh; overflow:auto; background:var(--card); border-radius:0; }
   #farm .panel:not(.on) { display:none; }
+  .cta .wrap { padding-block:40px; gap:24px; }
+  .cta h2 { font-size:clamp(34px,9.5vw,56px); }
+  .line .val { font-size:20px; }
+  footer { padding-block:18px 80px; font-size:11px; line-height:1.6; text-align:center; }
 }
 .lenis.lenis-stopped {
   overflow: clip;
