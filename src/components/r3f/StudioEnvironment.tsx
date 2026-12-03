@@ -1,25 +1,34 @@
 "use client";
 
 import { Environment } from "@react-three/drei";
+import { useLoader } from "@react-three/fiber";
 import { Suspense } from "react";
+import { EquirectangularReflectionMapping, SRGBColorSpace, TextureLoader } from "three";
 import { isLiteDevice } from "@/lib/threeKit";
 import { WorldHorizon } from "./WorldHorizon";
 
 interface StudioEnvironmentProps {
-  sunPosition?: [number, number, number];
   shadowBounds?: number;
-  shadowTarget?: [number, number, number];
   fogNear?: number;
   fogFar?: number;
   fogColor?: string;
 }
 
+// Kloofendal 48d Partly Cloudy (Pure Sky), Greg Zaal and Jarod Guest, Poly Haven (CC0).
+// The solar disc is at azimuth 34.2°, elevation 47.9° in the source panorama.
+const skyRotation: [number, number, number] = [0, -100.8 * Math.PI / 180, 0];
+
+function DaylightSky() {
+  const panorama = useLoader(TextureLoader, "/images/kloofendal-sky.webp");
+  return <primitive object={panorama} attach="background" mapping={EquirectangularReflectionMapping}
+    colorSpace={SRGBColorSpace} dispose={null} />;
+}
+
 export function StudioEnvironment({
-  sunPosition = [-26, 17, 22],
   shadowBounds = 40,
   fogNear = 125,
   fogFar = 320,
-  fogColor = "#dce8ef",
+  fogColor = "#9ca2b0",
 }: StudioEnvironmentProps) {
   const lite = isLiteDevice();
 
@@ -27,19 +36,21 @@ export function StudioEnvironment({
     <>
       <color attach="background" args={["#d7e8f0"]} />
       <fog attach="fog" args={[fogColor, Math.max(fogNear, 115), Math.max(fogFar, 300)]} />
-      {/* Locally bundled outdoor HDR panorama, Spruit Sunrise by Poly Haven (CC0). */}
       <Suspense fallback={null}>
-        <Environment files="/images/spruit-sunrise-1k.hdr" background
-          backgroundBlurriness={0.035} backgroundIntensity={0.78} environmentIntensity={0.63} />
+        <DaylightSky />
+      </Suspense>
+      <Suspense fallback={null}>
+        <Environment files="/images/kloofendal-light.hdr" backgroundRotation={skyRotation}
+          environmentRotation={skyRotation} environmentIntensity={0.8} />
       </Suspense>
       <Suspense fallback={null}>
         <WorldHorizon innerRadius={shadowBounds > 45 ? 64 : 52} />
       </Suspense>
-      <hemisphereLight args={["#e6f3ff", "#6f624c", 0.42]} />
+      <hemisphereLight args={["#dceeff", "#93805c", 0.7]} />
       <directionalLight
-        position={sunPosition}
-        intensity={1.35}
-        color="#fff3de"
+        position={[-28.45, 44.52, 28.45]}
+        intensity={1.65}
+        color="#fff4e2"
         castShadow
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}

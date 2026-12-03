@@ -20,6 +20,7 @@ export interface SuspensionState {
   prevX: number;
   prevZ: number;
   prevYaw: number;
+  forwardSpeed: number;
   initialized: boolean;
 }
 
@@ -34,6 +35,7 @@ export function createSuspensionState(): SuspensionState {
     prevX: 0,
     prevZ: 0,
     prevYaw: 0,
+    forwardSpeed: 0,
     initialized: false,
   };
 }
@@ -92,13 +94,16 @@ export function stepVehiclePhysics(
   time: number,
   sample: TerrainSample
 ): { yOffset: number; pitch: number; roll: number; speed: number; yawRate: number } {
-  const safeDt = Math.min(0.04, Math.max(0.001, dt));
+  const safeDt = Math.min(0.08, Math.max(0.001, dt));
 
-  if (!state.initialized) {
+  if (!state.initialized || Math.hypot(x-state.prevX,z-state.prevZ)>2) {
     state.prevX = x;
     state.prevZ = z;
     state.prevYaw = yaw;
     state.y = sample.y;
+    state.pitch = sample.pitch;
+    state.roll = sample.roll;
+    state.forwardSpeed = state.vy = state.vpitch = state.vroll = 0;
     state.initialized = true;
     return { yOffset: sample.y, pitch: sample.pitch, roll: sample.roll, speed: 0, yawRate: 0 };
   }
@@ -106,6 +111,10 @@ export function stepVehiclePhysics(
   const dx = x - state.prevX;
   const dz = z - state.prevZ;
   const speed = Math.hypot(dx, dz) / safeDt;
+  const signedSpeed = (dx*Math.cos(yaw)-dz*Math.sin(yaw))/safeDt;
+  const previousSpeed = state.forwardSpeed;
+  state.forwardSpeed += (signedSpeed-previousSpeed)*(1-Math.exp(-safeDt*6));
+  const acceleration = (state.forwardSpeed-previousSpeed)/safeDt;
 
   let dYaw = yaw - state.prevYaw;
   while (dYaw > Math.PI) dYaw -= Math.PI * 2;
@@ -125,6 +134,7 @@ export function stepVehiclePhysics(
   const targetY = sample.y + microBump;
   const targetPitch =
     sample.pitch +
+    THREE.MathUtils.clamp(acceleration*0.0025,-0.035,0.035) +
     moving * Math.sin(time * 9.2) * (sample.surface === "soil" ? 0.016 : 0.004);
   const targetRoll =
     sample.roll +
@@ -135,14 +145,17 @@ export function stepVehiclePhysics(
   const kY = 145, cY = 20;
   const kRot = 110, cRot = 16;
 
-  state.vy += ((targetY - state.y) * kY - state.vy * cY) * safeDt;
-  state.y += state.vy * safeDt;
-
-  state.vpitch += ((targetPitch - state.pitch) * kRot - state.vpitch * cRot) * safeDt;
-  state.pitch += state.vpitch * safeDt;
-
-  state.vroll += ((targetRoll - state.roll) * kRot - state.vroll * cRot) * safeDt;
-  state.roll += state.vroll * safeDt;
+  // Small integration steps keep the suspension stable during slow GPU frames.
+  const steps = Math.ceil(safeDt*120);
+  const h = safeDt/steps;
+  for (let i=0;i<steps;i++) {
+    state.vy += ((targetY-state.y)*kY-state.vy*cY)*h;
+    state.y += state.vy*h;
+    state.vpitch += ((targetPitch-state.pitch)*kRot-state.vpitch*cRot)*h;
+    state.pitch += state.vpitch*h;
+    state.vroll += ((targetRoll-state.roll)*kRot-state.vroll*cRot)*h;
+    state.roll += state.vroll*h;
+  }
 
   return {
     yOffset: state.y,

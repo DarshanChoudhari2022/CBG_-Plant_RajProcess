@@ -1,10 +1,9 @@
 "use client";
 
-import { lazy } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
 import { SceneViewport } from "./SceneViewport";
 import { InspectionToggle } from "./InspectionToggle";
 import { useSceneVisibility } from "@/lib/useSceneVisibility";
-import { useEffect, useRef, useState } from "react";
 import { clamp, isLiteDevice, lerp, ss } from "@/lib/sceneMath";
 import { animateHudPop } from "@/lib/anime3d";
 import { useSmoothScroll } from "./SmoothScrollProvider";
@@ -34,6 +33,22 @@ const UNITS = [
   "Full process flow",
 ];
 
+const STAGE_NAMES = ["Feed preparation", "Digestion", "Gas upgrading", "Compression", "Dispatch", "Manure separation", "Field use", "Plant overview"];
+const STAGE_EQUIPMENT = [
+  ["loader", "pmfeed", "grinder", "straw", "mixtank", "feedtank"], ["pd"],
+  ["abs", "scrub", "gc", "xv", "scada"], ["comp", "gauge", "casc"], ["casc", "station"],
+  ["sep", "fom", "lfom"], ["field", "lfom", "fom"], ["pd", "casc", "field"],
+];
+const EQUIPMENT_LABELS: Record<string, string> = {
+  loader: "Front loader", pmfeed: "Press mud feed line", grinder: "Napier grinder",
+  straw: "Paddy straw line", mixtank: "Mixing tanks", feedtank: "Feeding tank",
+  pd: "Stirred tank digester", pfr: "Plug flow digester", abs: "Sulphide scrubber",
+  scrub: "Water scrubbing columns", memb: "Membrane modules", gc: "Gas chromatograph",
+  xv: "Shut-off valve", scada: "SCADA control room", comp: "Gas compressor",
+  gauge: "Pressure gauge", casc: "Cylinder cascade truck", station: "Refuelling station",
+  sep: "Manure separator", fom: "Solid manure", lfom: "Liquid manure", field: "Napier field",
+};
+
 const INFO: Record<string, [string, string]> = {
   loader: [
     "Tractor with front loader",
@@ -59,6 +74,7 @@ const INFO: Record<string, [string, string]> = {
     "Mixing tanks",
     "One round tank per feedstock. A top-mounted agitator mixes each feed with water or recycled digestate into a slurry, which is pumped to the digester.",
   ],
+  pfr: ["Plug flow digester", "The fibrous feed travels along the horizontal tank. Paddles keep the material moving through the digester."],
   pd: [
     "Raj MudX digester (CSTR)",
     "A patented continuously stirred tank with a fixed steel roof. The central agitator, driven from the roof, is the core of the CSTR; four submerged side mixers on masts add to it, keeping the slurry evenly mixed at mesophilic temperature.",
@@ -67,6 +83,7 @@ const INFO: Record<string, [string, string]> = {
     "Gas upgrading",
     "The patented biochemical / redox scrubber removes hydrogen sulphide. Our METHASCRUB™ chilled-water scrubber (two columns) then removes carbon dioxide, lifting methane above 98%. Our METHARANE™ membrane unit is the option in place of water scrubbing.",
   ],
+  scrub: ["METHASCRUB™ water scrubber", "After sulphide removal, chilled water absorbs carbon dioxide from the gas. Follow the clean gas pipe from the column to the quality check."],
   gc: [
     "Online gas chromatograph",
     "Measures the methane in the cleaned gas all the time and sends the reading to the control room.",
@@ -121,94 +138,57 @@ export function PlantScene() {
   const secRef = useRef<HTMLElement>(null);
   const { visible, visited } = useSceneVisibility(secRef);
   const [inspecting, setInspecting] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const railRef = useRef<HTMLDivElement>(null);
+  const markerRefs = useRef(new Map<string, HTMLButtonElement>());
+  const guideBody = useRef<HTMLDivElement>(null);
+  const equipmentIndex = useRef<HTMLDetailsElement>(null);
+  const hideButton = useRef<HTMLButtonElement>(null);
+  const showButton = useRef<HTMLButtonElement>(null);
   const ch4Ref = useRef<HTMLSpanElement>(null);
   const barRef = useRef<HTMLSpanElement>(null);
-  const hudSRef = useRef<HTMLElement>(null);
-  const hudURef = useRef<HTMLSpanElement>(null);
-
+  const [guideOpen, setGuideOpen] = useState(true);
+  const [equipment, setEquipment] = useState("");
   const [curStage, setCurStage] = useState(0);
   const [digType, setDigType] = useState<"cstr" | "pfr">("cstr");
   const [gasType, setGasType] = useState<"ms" | "mb">("ms");
-  const [tip, setTip] = useState<{
-    title: string;
-    desc: string;
-    left: number;
-    top: number;
-    width: number;
-  } | null>(null);
-
+  const equipmentIds = STAGE_EQUIPMENT[curStage].map(id =>
+    id === "pd" && digType === "pfr" ? "pfr" :
+    id === "scrub" && gasType === "mb" ? "memb" : id
+  );
+  const selected = equipmentIds.includes(equipment) ? equipment : "";
   const pSRef = useRef(0);
   const curStageRef = useRef(-1);
-  const hsRef = useRef<{ id: string; x0: number; y0: number; x1: number; y1: number }[]>(
-    []
-  );
   const { scrollTo } = useSmoothScroll();
 
   useEffect(() => {
+    const roomy = window.matchMedia("(min-width: 861px) and (min-height: 620px)");
+    const resize = () => { if (equipmentIndex.current) equipmentIndex.current.open = roomy.matches; };
+    resize();
+    roomy.addEventListener("change", resize);
+    return () => roomy.removeEventListener("change", resize);
+  }, []);
+
+  const toggleGuide = (open: boolean) => {
+    setGuideOpen(open);
+    requestAnimationFrame(() => (open ? hideButton : showButton).current?.focus({ preventScroll: true }));
+  };
+
+  useEffect(() => {
+    if (guideBody.current) {
+      guideBody.current.scrollTop = 0;
+      animateHudPop(guideBody.current.querySelector(".plantIntro"));
+    }
+  }, [curStage, selected, guideOpen]);
+
+  const inspectEquipment = (id: string) => {
+    window.dispatchEvent(new Event("raj:pause-tour"));
+    setEquipment(id);
+    setGuideOpen(true);
+  };
+
+  useEffect(() => {
     const sec = secRef.current;
-    const wrap = wrapRef.current;
-    if (!sec || !wrap || !visible) return;
-
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-
-    let pinned = false;
-    const findHot = (e: PointerEvent | MouseEvent) => {
-      const r = wrap.getBoundingClientRect();
-      const x = e.clientX - r.left,
-        y = e.clientY - r.top;
-      const L = hsRef.current;
-      for (let i = L.length - 1; i >= 0; i--) {
-        const h = L[i];
-        if (x >= h.x0 - 6 && x <= h.x1 + 6 && y >= h.y0 - 6 && y <= h.y1 + 6)
-          return { h, x, y, W: r.width, H: r.height };
-      }
-      return { h: null, x, y, W: r.width, H: r.height };
-    };
-    const showHot = (f: ReturnType<typeof findHot>) => {
-      if (!f.h || !INFO[f.h.id]) return;
-      const [title, desc] = INFO[f.h.id];
-      const w = Math.min(300, f.W - 24);
-      let left = f.x + 16;
-      if (left + w > f.W - 8) left = Math.max(8, f.x - w - 16);
-      let top = f.y + 16;
-      if (top + 120 > f.H - 8) top = Math.max(8, f.y - 120 - 16);
-      setTip({ title, desc, left, top, width: w });
-    };
-    const onPMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
-      const f = findHot(e);
-      wrap.style.cursor = f.h ? "pointer" : "";
-      if (pinned) return;
-      if (f.h) showHot(f);
-      else setTip(null);
-    };
-    const onPLeave = () => {
-      if (!pinned) setTip(null);
-    };
-    const onPClick = (e: MouseEvent) => {
-      const f = findHot(e);
-      if (f.h) {
-        showHot(f);
-        pinned = true;
-      } else {
-        setTip(null);
-        pinned = false;
-      }
-    };
-    const onScrollHide = () => {
-      pinned = false;
-      setTip(null);
-    };
-
-    wrap.addEventListener("pointermove", onPMove);
-    wrap.addEventListener("pointerleave", onPLeave);
-    wrap.addEventListener("click", onPClick);
-    window.addEventListener("scroll", onScrollHide, { passive: true });
-
+    if (!sec || !visible) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const bounds = sec.getBoundingClientRect();
     pSRef.current = clamp(-bounds.top / Math.max(1, bounds.height - window.innerHeight));
     let lastNow = performance.now();
@@ -229,22 +209,7 @@ export function PlantScene() {
       if (st !== curStageRef.current) {
         curStageRef.current = st;
         setCurStage(st);
-        if (hudSRef.current) hudSRef.current.textContent = String(st + 1);
-        if (hudURef.current) {
-          hudURef.current.textContent = UNITS[st];
-          animateHudPop(hudURef.current);
-        }
-      }
-
-      if (railRef.current) {
-        [...railRef.current.children].forEach((el, i) => {
-          const b = el.querySelector("b");
-          if (b) {
-            (b as HTMLElement).style.transform = `scaleX(${clamp(
-              (pS - B[i]) / (B[i + 1] - B[i])
-            )})`;
-          }
-        });
+        setEquipment("");
       }
 
       const u = ss(clamp((pS - 0.27) / 0.09));
@@ -262,14 +227,11 @@ export function PlantScene() {
 
     return () => {
       cancelAnimationFrame(rafId);
-      wrap.removeEventListener("pointermove", onPMove);
-      wrap.removeEventListener("pointerleave", onPLeave);
-      wrap.removeEventListener("click", onPClick);
-      window.removeEventListener("scroll", onScrollHide);
     };
   }, [visible]);
 
   const jumpTo = (i: number) => {
+    window.dispatchEvent(new Event("raj:pause-tour"));
     setInspecting(false);
     const sec = secRef.current;
     if (!sec) return;
@@ -292,7 +254,7 @@ export function PlantScene() {
           <p>
             Every feedstock goes into the same plant: digestion, gas upgrading,
             compression and dispatch, with the manure going back to the fields.
-            Scroll to run it, and tap any <b>i</b> marker to learn more.
+            Scroll to follow the process. Select a numbered marker to inspect that piece of equipment.
           </p>
         </div>
       </div>
@@ -303,15 +265,48 @@ export function PlantScene() {
         id="scene"
         aria-label="CBG process walkthrough"
       >
-        <div className="stage">
-          <div className="copy">
-            <div className="guideIntro" aria-live="polite">
-              <span className="guideRoute" data-stream={curStage < 2 ? "slurry" : curStage < 5 ? "gas" : curStage < 7 ? "digestate" : "all"}>{GUIDE[curStage][2]}</span>
-              <h2 key={curStage}>{GUIDE[curStage][0]}</h2>
-              <p key={GUIDE[curStage][0]}>{GUIDE[curStage][1]}</p>
-            </div>
-            <details key={curStage} className="guideDetails" data-lenis-prevent>
-              <summary>Equipment and process details</summary>
+        <div className="stage plantStage" data-guide={guideOpen ? "open" : "closed"}>
+          <aside className="plantGuide" aria-label="Plant process guide" hidden={!guideOpen}>
+            <header className="plantGuideHead">
+              <label htmlFor="plant-step">Plant walkthrough</label>
+              <button type="button" ref={hideButton} className="guideClose" aria-label="Hide process guide" onClick={() => toggleGuide(false)}>−</button>
+              <select id="plant-step" aria-label="Jump to a process stage" value={curStage} onChange={event => jumpTo(Number(event.target.value))}>
+                {STAGE_NAMES.map((name, i) => <option key={name} value={i}>{String(i + 1).padStart(2, "0")} · {name}</option>)}
+              </select>
+              <div className="plantProgress" aria-hidden="true">
+                {STAGE_NAMES.map((name, i) => <i key={name} data-done={i <= curStage} />)}
+              </div>
+            </header>
+            <div className="plantGuideBody" ref={guideBody} data-lenis-prevent>
+              <div className="plantIntro" aria-live="polite">
+                <span className="guideRoute" data-stream={curStage < 2 ? "slurry" : curStage < 5 ? "gas" : curStage < 7 ? "digestate" : "all"}>{GUIDE[curStage][2]}</span>
+                <h2>{selected ? INFO[selected][0] : GUIDE[curStage][0]}</h2>
+                <p>{selected ? INFO[selected][1] : GUIDE[curStage][1]}</p>
+                {selected && <button className="returnStep" type="button" onClick={() => setEquipment("")}>← Stage explanation</button>}
+              </div>
+              {curStage === 1 && <label className="plantField">Digester type
+                <select value={digType} onChange={event => { setEquipment(""); setDigType(event.target.value as typeof digType); }}>
+                  <option value="cstr">CSTR · patented</option>
+                  <option value="pfr">Plug flow · option</option>
+                </select>
+              </label>}
+              {curStage === 2 && <label className="plantField">Gas upgrading system
+                <select value={gasType} onChange={event => { setEquipment(""); setGasType(event.target.value as typeof gasType); }}>
+                  <option value="ms">METHASCRUB™ water scrubbing</option>
+                  <option value="mb">METHARANE™ membrane</option>
+                </select>
+              </label>}
+              <details className="plantIndex" ref={equipmentIndex}>
+                <summary>Equipment in this view</summary>
+                <ol>{equipmentIds.map((id, i) => (
+                  <li key={id}><button type="button" aria-pressed={selected === id} onClick={() => inspectEquipment(id)}>
+                    <span>{String(i + 1).padStart(2, "0")}</span>{EQUIPMENT_LABELS[id]}
+                  </button></li>
+                ))}</ol>
+              </details>
+              <details key={curStage} className="plantDetails">
+                <summary>Equipment and process details</summary>
+                <p className="plantEquipmentTitle">{UNITS[curStage]}</p>
             <div className="panels">
               <article className={`panel${curStage === 0 ? " on" : ""}`}>
                 <div className="step">
@@ -482,50 +477,16 @@ export function PlantScene() {
               </article>
             </div>
 
-            </details>
-            <div className="guideNav">
+              </details>
+            </div>
+            <nav className="plantNav" aria-label="Process stage navigation">
               <button type="button" disabled={!curStage} onClick={() => jumpTo(curStage - 1)}>← Previous</button>
-              <span>{curStage + 1} / 8</span>
-              <button type="button" disabled={curStage === 7} onClick={() => jumpTo(curStage + 1)}>Next →</button>
-            </div>
-            <div className="rail" id="rail" ref={railRef}>
-              {[
-                "Feed",
-                "Digest",
-                "Upgrade",
-                "Compress",
-                "Dispatch",
-                "Manure",
-                "Field",
-                "Plant",
-              ].map((label, i) => (
-                <div
-                  key={label}
-                  className={curStage === i ? "cur" : undefined}
-                  role="button"
-                  tabIndex={0}
-                  aria-current={curStage === i ? "step" : undefined}
-                  aria-label={`Stage ${i + 1}: ${label}`}
-                  title="Jump to this step"
-                  onClick={() => jumpTo(i)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      jumpTo(i);
-                    }
-                  }}
-                >
-                  <i>
-                    <b />
-                  </i>
-                  {label}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <InspectionToggle active={inspecting} onChange={setInspecting} />
-          <div className="canvasWrap" ref={wrapRef} data-lenis-prevent={inspecting || undefined}>
+              <span>{curStage + 1} of {STAGE_NAMES.length}</span>
+              <button type="button" disabled={curStage === STAGE_NAMES.length - 1} onClick={() => jumpTo(curStage + 1)}>Next →</button>
+            </nav>
+          </aside>
+          <div className="plantFrame">
+            <div className="plantViewport" data-lenis-prevent={inspecting || undefined}>
             <SceneViewport visited={visited} preload={loadWorld}
               frameloop={visible ? "always" : "never"}
               shadows
@@ -539,16 +500,22 @@ export function PlantScene() {
                 pSRef={pSRef}
                 digType={digType}
                 gasType={gasType}
-                wrapRef={wrapRef}
-                onHotspots={(list) => {
-                  hsRef.current = list;
-                }}
+                markerRefs={markerRefs}
               />}
             </SceneViewport>
 
-            <div className="tapHint" aria-hidden="true">
-              <b>i</b>Tap a marker to learn more
+            {equipmentIds.map((id, i) => (
+              <button key={id} type="button" className="plantMarker" title={INFO[id][0]}
+                aria-label={`Inspect ${INFO[id][0]}`} aria-pressed={selected === id}
+                ref={node => {
+                  if (node) markerRefs.current.set(id, node);
+                  else markerRefs.current.delete(id);
+                }}
+                onClick={() => inspectEquipment(id)}>{String(i + 1).padStart(2, "0")}</button>
+            ))}
             </div>
+            <InspectionToggle compact active={inspecting} onChange={setInspecting} />
+            {!guideOpen && <button type="button" ref={showButton} className="showPlantGuide" onClick={() => toggleGuide(true)}>Process guide · {curStage + 1} / 8</button>}
             <div className="gob">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -564,67 +531,6 @@ export function PlantScene() {
                 plant
               </span>
             </div>
-            <div className="hud" aria-hidden="true">
-              Sheet <b id="hudS" ref={hudSRef}>1</b> / 8
-              <br />
-              <span id="hudU" ref={hudURef}>
-                Feed lines
-              </span>
-            </div>
-            {tip && (
-              <div
-                className="tip"
-                role="status"
-                style={{
-                  left: `${tip.left}px`,
-                  top: `${tip.top}px`,
-                  width: `${tip.width}px`,
-                }}
-              >
-                <b>{tip.title}</b>
-                <span>{tip.desc}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="digSw" role="group" aria-label="Digester type">
-            <span>Digester</span>
-            <button
-              type="button"
-              aria-pressed={digType === "cstr"}
-              onClick={() => setDigType("cstr")}
-            >
-              CSTR · patented
-            </button>
-            <button
-              type="button"
-              aria-pressed={digType === "pfr"}
-              onClick={() => setDigType("pfr")}
-            >
-              Plug flow · option
-            </button>
-          </div>
-
-          <div
-            className="digSw gasSw"
-            role="group"
-            aria-label="Gas upgrading type"
-          >
-            <span>Gas upgrading</span>
-            <button
-              type="button"
-              aria-pressed={gasType === "ms"}
-              onClick={() => setGasType("ms")}
-            >
-              METHASCRUB™ water scrubbing
-            </button>
-            <button
-              type="button"
-              aria-pressed={gasType === "mb"}
-              onClick={() => setGasType("mb")}
-            >
-              METHARANE™ membrane
-            </button>
           </div>
         </div>
       </section>

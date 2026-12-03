@@ -3,8 +3,8 @@
 import { useInspectionCamera } from "./r3f/useInspectionCamera";
 import { makeTireTreads } from "@/lib/threeKit";
 
-import { useEffect, useMemo, useRef } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { Suspense, useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import {
   brandTex,
@@ -21,6 +21,7 @@ import {
 } from "@/lib/vehiclePhysics";
 import {
   addBoltedManway,
+  getBrushedSteelMaterial,
   addCagedLadder,
   addCatwalkAndHandrails,
   addCompressorSkid,
@@ -39,6 +40,8 @@ import { B } from "./plantTimeline";
 import { createDischarge, MaterialDischarge } from "./r3f/MaterialDischarge";
 import { screwFlight } from "@/lib/screwFlight";
 import { bulkPileGeometry } from "@/lib/bulkPile";
+import { strawSurface } from "@/lib/strawSurface";
+import { BoundaryTrees } from "./r3f/BoundaryTrees";
 
 const MUD_HOPPER_X = -28.6;
 
@@ -46,20 +49,15 @@ export function PlantWorld({
   pSRef,
   digType,
   gasType,
-  wrapRef,
-  onHotspots,
+  markerRefs,
   inspecting,
 }: {
   pSRef: React.MutableRefObject<number>;
   digType: "cstr" | "pfr";
   gasType: "ms" | "mb";
-  wrapRef: React.RefObject<HTMLDivElement | null>;
+  markerRefs: React.RefObject<Map<string, HTMLButtonElement>>;
   inspecting: boolean;
-  onHotspots: (
-    list: { id: string; x0: number; y0: number; x1: number; y1: number }[]
-  ) => void;
 }) {
-  const { camera, size } = useThree();
   const placeCamera = useInspectionCamera(inspecting);
   const rootGroupRef = useRef<THREE.Group>(null);
   const digRef = useRef(digType);
@@ -74,23 +72,6 @@ export function PlantWorld({
   useEffect(() => {
     gasRef.current = gasType;
   }, [gasType]);
-
-  useEffect(() => {
-    const cam = camera as THREE.PerspectiveCamera;
-    if (size.width > 860) {
-      cam.setViewOffset(
-        size.width,
-        size.height,
-        -0.15 * size.width,
-        0,
-        size.width,
-        size.height
-      );
-    } else {
-      cam.clearViewOffset();
-    }
-    cam.updateProjectionMatrix();
-  }, [camera, size.width, size.height]);
 
   const engine = useMemo(() => {
     const C = readColors();
@@ -390,35 +371,6 @@ export function PlantWorld({
     for (let x = -36; x <= 24; x += 12) {
       cyl(0.06, 0.06, 5, "#7d8486", x, 2.5, -9.6, root, null, 8);
       box(0.8, 0.12, 0.25, "#7d8486", x + 0.3, 5, -9.6, root);
-    }
-
-    for (let i = 0; i < 42; i++) {
-      const a = (i / 42) * PI * 2,
-        rx = 58 + Math.random() * 10,
-        rz = 34 + Math.random() * 8;
-      const x = 6 + Math.cos(a) * rx,
-        z = 10 + Math.sin(a) * rz;
-      if (z > 9 && z < 15 && x > 25) continue;
-      const tg = new THREE.Group();
-      tg.position.set(x, 0, z);
-      tg.scale.setScalar(1.1 + Math.random() * 0.6);
-      root.add(tg);
-      cyl(0.14, 0.2, 1.8, "#6b4f34", 0, 0.9, 0, tg, null, 8);
-      const tCol = ["#4f7a32", "#5d8a3a", "#46702c"][i % 3];
-      for (let k = 0; k < 4; k++) {
-        const cm = sh(
-          new THREE.Mesh(
-            new THREE.IcosahedronGeometry(0.9 + Math.random() * 0.4, 1),
-            mat(tCol)
-          )
-        );
-        cm.position.set(
-          (Math.random() - 0.5) * 1.1,
-          2.2 + Math.random() * 0.8,
-          (Math.random() - 0.5) * 1.1
-        );
-        tg.add(cm);
-      }
     }
 
     const DUST = (
@@ -751,11 +703,34 @@ export function PlantWorld({
     const stalks = BITS(5, "#4f7f26", 1.0, 0.1, 0.1);
     const chop = BITS(14, "#6f9e3a", 0.16, 0.12, 0.16);
 
+    // Belt-driven cutter housing, inspection cover and finned electric motor.
+    function cutterDrive(x: number, z: number, width: number) {
+      for (const side of [-1,1]) {
+        box(1.96,0.12,0.14,"#4d565a",x,0.08,z+side*width/2,root);
+        for (const end of [-1,1]) {
+          box(0.23,0.05,0.26,"#9aa5a8",x+end*0.86,0.03,z+side*width/2,root);
+        }
+      }
+      const front = z+width/2;
+      const access = box(1.34,0.44,0.05,"#65787d",x,0.31,front+0.045,root);
+      for (const end of [-1,1]) for (const edge of [-1,1]) {
+        cyl(0.036,0.036,0.04,"#c9ced0",end*0.59,edge*0.15,0.035,access,null,6).rotation.x=PI/2;
+      }
+      const motorZ=z-width/2-0.38;
+      box(0.62,0.67,0.48,"#546066",x,0.34,motorZ,root);
+      cyl(0.27,0.27,0.86,"#46616b",x,0.91,motorZ,root).rotation.x=PI/2;
+      for (let j=0;j<7;j++) {
+        cyl(0.295,0.295,0.026,"#728589",x,0.91,motorZ-0.29+j*0.09,root).rotation.x=PI/2;
+      }
+      box(0.23,0.13,0.29,"#788b8d",x,1.21,motorZ,root);
+    }
+    cutterDrive(-29.6,0,1.5);
+
     /* Line 3: Paddy straw */
     for (let l = 0; l < 3; l++)
       for (let i = 0; i < 3 - l; i++)
         for (let j = 0; j < 2; j++) {
-          box(
+          const bale = box(
             0.6,
             0.55,
             1.1,
@@ -765,9 +740,14 @@ export function PlantWorld({
             6 + (i - (2 - l) / 2) * 1.15,
             root
           );
+          bale.material = mat("#dfcba5");
+          bale.material.map = strawSurface();
+          bale.material.bumpMap = bale.material.map;
+          bale.material.bumpScale = 0.018;
         }
     const B3 = belt(-35.0, 0.55, -33.1, 1.5, 6, 1.0);
     box(1.6, 1.6, 1.4, C.feed, -32.2, 0.8, 6, root);
+    cutterDrive(-32.2,6,1.4);
     const drum = new THREE.Group();
     drum.position.set(-32.2, 1.0, 6.75);
     root.add(drum);
@@ -778,6 +758,7 @@ export function PlantWorld({
     cone(0.7, 0.6, C.card, -29.3, 2.0, 6, root, 18);
     const B5 = belt(-28.6, 0.55, -24.0, 2.95, 6, 0.7);
     const bales = BITS(3, "#d1a843", 0.55, 0.35, 0.45);
+    bales.forEach(bale => { bale.material = mat("#dfcba5"); });
     const straw = BITS(10, "#e0c060", 0.3, 0.05, 0.05);
     const meal = BITS(14, "#c9a446", 0.12, 0.1, 0.12);
     const RD = poly([
@@ -1032,114 +1013,55 @@ export function PlantWorld({
     PF.add(slPfr);
 
     /* 2 Upgrading */
-    const STEEL = "#9aa5a8",
-      U1 = 5.5,
-      U2 = 9.5,
-      U3 = 11.6;
-    const SM: THREE.MeshStandardMaterialParameters = {
-      metalness: 0.55,
-      roughness: 0.25,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    };
-    const INNER: {
-      x: number;
-      z: number;
-      r: number;
-      h: number;
-      up: THREE.Mesh[];
-      dn: THREE.Mesh[];
-    }[] = [];
-    const vessel = (
-      r: number,
-      h: number,
-      x: number,
-      z: number,
-      col: string,
-      plats: number[],
-      gasC: string,
-      liqC: string
-    ) => {
-      cyl(r + 0.08, r + 0.08, 0.3, C.ink, x, 0.15, z, root, null, 20);
-      cyl(r, r, h, col, x, h / 2, z, root, SM, 28);
-      const top = new THREE.Mesh(
-        new THREE.SphereGeometry(r, 24, 8, 0, PI * 2, 0, PI / 2),
-        mat(col, { metalness: 0.6, roughness: 0.25 })
-      );
-      top.position.set(x, h, z);
-      top.scale.y = 0.45;
-      root.add(top);
-      plats.forEach((y) => {
-        const pl = new THREE.Mesh(
-          new THREE.RingGeometry(r, r + 0.7, 28, 1, 0, PI * 1.4),
-          mat("#7d8486", { side: THREE.DoubleSide })
-        );
-        pl.rotation.x = -PI / 2;
-        pl.position.set(x, y, z);
-        root.add(pl);
-        const rl = new THREE.Mesh(
-          new THREE.TorusGeometry(r + 0.68, 0.05, 6, 28, PI * 1.4),
-          mat(YEL)
-        );
-        rl.rotation.x = -PI / 2;
-        rl.position.set(x, y + 1, z);
-        root.add(rl);
-      });
-      INNER.push({
-        x,
-        z,
-        r,
-        h,
-        up: DUST(12, gasC, 0.12),
-        dn: DUST(12, liqC, 0.07),
-      });
-    };
-
-    vessel(1.6, 5, U1, 0, "#eef1ee", [], C.muted, C.sulfur);
-    cyl(0.7, 0.7, 2.4, "#3f8f4e", 3.4, 1.2, -3.6, root, null, 20);
-
+    const U1 = 5.5, U2 = 9.5, U3 = 11.6;
+    const sectionAngle = PI * 0.32;
+    const sectionArc = 2 * PI - 2 * sectionAngle;
+    const steel = getBrushedSteelMaterial().clone();
+    steel.side = THREE.DoubleSide;
+    steel.metalness = 0.58;
+    steel.roughness = 0.42;
     const MS_GROUP = new THREE.Group();
     root.add(MS_GROUP);
-    const vesselMS = (
-      r: number,
-      h: number,
-      x: number,
-      z: number,
-      col: string,
-      plats: number[],
-      gasC: string,
-      liqC: string
-    ) => {
-      cyl(r + 0.08, r + 0.08, 0.3, C.ink, x, 0.15, z, MS_GROUP, null, 20);
-      cyl(r, r, h, col, x, h / 2, z, MS_GROUP, SM, 28);
-      const top = new THREE.Mesh(
-        new THREE.SphereGeometry(r, 24, 8, 0, PI * 2, 0, PI / 2),
-        mat(col, { metalness: 0.6, roughness: 0.25 })
-      );
-      top.position.set(x, h, z);
-      top.scale.y = 0.45;
-      MS_GROUP.add(top);
-      plats.forEach((y) => {
-        const pl = new THREE.Mesh(
-          new THREE.RingGeometry(r, r + 0.7, 28, 1, 0, PI * 1.4),
-          mat("#7d8486", { side: THREE.DoubleSide })
-        );
-        pl.rotation.x = -PI / 2;
-        pl.position.set(x, y, z);
-        MS_GROUP.add(pl);
-      });
-      INNER.push({
-        x,
-        z,
-        r,
-        h,
-        up: DUST(12, gasC, 0.12),
-        dn: DUST(12, liqC, 0.07),
-      });
+    const INNER: {
+      x: number; z: number; r: number; h: number;
+      front: THREE.Mesh; up: THREE.Mesh[]; dn: THREE.Mesh[];
+    }[] = [];
+
+    const vessel = (r: number, h: number, x: number, z: number,
+      levels: number[], gasColor: string, liquidColor: string, parent: THREE.Group) => {
+      const body = new THREE.Group();
+      body.position.set(x, 0, z);
+      parent.add(body);
+      cyl(r + 0.14, r + 0.22, 0.28, "#636968", 0, 0.14, 0, body);
+      const shell = (angle: number, arc: number) => {
+        const wall = sh(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true, angle, arc), steel));
+        wall.position.y = h / 2;
+        body.add(wall);
+        return wall;
+      };
+      shell(sectionAngle, sectionArc);
+      const front = shell(-sectionAngle, 2 * sectionAngle);
+      const head = sh(new THREE.Mesh(new THREE.SphereGeometry(r, 40, 12, 0, 2 * PI, 0, PI / 2), steel));
+      head.scale.y = 0.48;
+      head.position.y = h;
+      body.add(head);
+      for (const y of [0.34, h * 0.5, h - 0.08]) {
+        const seam = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 6, 48), steel);
+        seam.rotation.x = PI / 2;
+        seam.position.y = y;
+        body.add(seam);
+      }
+      const yaw = 1.24;
+      addBoltedManway(r * Math.sin(yaw), 1.3, r * Math.cos(yaw), yaw, body).scale.setScalar(Math.min(1, r));
+      for (const y of levels) {
+        addCatwalkAndHandrails(0, y, -r - 0.45, r * 2 + 0.8, 1, body);
+      }
+      INNER.push({ x, z, r, h, front, up: DUST(10, gasColor, 0.09), dn: DUST(12, liquidColor, 0.052) });
     };
-        vesselMS(0.9, 11, U2, 0, STEEL, [3.6, 7.2, 10.4], "#7fa6b8", C.methane);
+
+    vessel(1.6, 5, U1, 0, [], C.muted, C.sulfur, root);
+    cyl(0.7, 0.7, 2.4, "#3f8f4e", 3.4, 1.2, -3.6, root, null, 20);
+    vessel(0.9, 11, U2, 0, [3.6, 7.2, 10.4], "#9fcbd4", C.methane, MS_GROUP);
     addCagedLadder(U2, 0, 10.6, -(0.9 + 0.32), PI, MS_GROUP);
     board(
       brandTex("METHASCRUB™", null, { w: 1024, h: 256, nologo: true }),
@@ -1151,7 +1073,7 @@ export function PlantWorld({
       0,
       MS_GROUP
     );
-    vesselMS(0.7, 9, U3, -2.2, STEEL, [4.2, 8.3], "#c9d3d1", C.methane);
+    vessel(0.7, 9, U3, -2.2, [4.2, 8.3], "#c9d3d1", C.methane, MS_GROUP);
     box(2.4, 1.3, 1.5, C.card, 8.6, 0.65, -4.6, MS_GROUP);
     const CW = poly([
       [8.6, 1.3, -4.0],
@@ -1197,16 +1119,26 @@ export function PlantWorld({
         0,
         mb
       ).rotation.x = -0.35;
-      for (let r = 0; r < 3; r++)
-        for (let c = 0; c < 2; c++) {
-          cyl(0.26, 0.26, 3.8, C.methane, 0, 0.6 + r * 0.6, -0.4 + c * 0.8, mb, {
-            transparent: true,
-            opacity: 0.58,
-          }, 14).rotation.z = PI / 2;
+      for (const end of [-1, 1]) {
+        box(0.14, 2.0, 1.6, "#616e75", end * 1.55, 1.12, 0, mb);
+        tube(poly([[end * 2.05, 0.6, 0], [end * 2.05, 1.9, 0]]), 0.11, "#9aa5a8", mb);
+        for (const level of [0.6, 1.2, 1.8]) {
+          tube(poly([[end * 2.05, level, -0.4], [end * 2.05, level, 0.4]]), 0.095, "#9aa5a8", mb);
         }
+        tube(poly([[end * 2.05, 1.2, 0], [end * 2.05, 1.2, -mz]]), 0.13, "#9aa5a8", mb);
+      }
+      for (const y of [0.6, 1.2, 1.8]) {
+        for (const z of [-0.4, 0.4]) {
+          cyl(0.24, 0.24, 3.8, "#dae0dc", 0, y, z, mb).rotation.z = PI / 2;
+          for (const end of [-1, 1]) {
+            cyl(0.26, 0.26, 0.13, "#455966", end * 1.91, y, z, mb).rotation.z = PI / 2;
+            cyl(0.10, 0.10, 0.12, "#9aa5a8", end * 2.0, y, z, mb).rotation.z = PI / 2;
+          }
+        }
+      }
     });
     const GP3m = poly([
-      [12.75, 1.2, 0],
+      [12.45, 1.2, 0],
       [13, 1.2, 0],
       [13, 1.2, 3],
       [13.95, 1.2, 3],
@@ -1229,23 +1161,36 @@ export function PlantWorld({
       [U2 - 0.9, 1, 0],
     ];
     const GP2 = poly(GP2Pts);
+    const membraneInlet = poly([...GP2Pts.slice(0, 3), [7.6, 1.2, 0], [8.35, 1.2, 0]]);
+    processPipe(GP2, 0.15, C.methane, MS_GROUP);
+    processPipe(membraneInlet, 0.15, C.methane, MB_GROUP);
     const GP3b = poly([
       [14.45, 1.2, 3],
       [15.3, 1.2, 3],
     ]);
-    [GP1, GP2, GP3b].forEach((c) => processPipe(c, 0.15, C.methane, root));
+    [GP1, GP3b].forEach((c) => processPipe(c, 0.15, C.methane, root));
     addPipeFlanges(GP1Pts, 0.15, root);
-    addPipeFlanges(GP2Pts, 0.15, root);
-    const g1 = DUST(18, C.methane, 0.24),
-      g2 = DUST(
-        12,
-        new THREE.Color(C.muted).lerp(new THREE.Color(C.methane), 0.5).getStyle(),
-        0.24
-      ),
-      g3 = DUST(18, C.methane, 0.24),
-      g3m = DUST(10, C.methane, 0.24),
-      g3b = DUST(4, C.methane, 0.24),
-      cwD = DUST(8, C.methane, 0.12),
+    addPipeFlanges(GP2Pts, 0.15, MS_GROUP);
+    // Short travelling bands expose direction without obscuring the pipe or its flanges.
+    const flowGeometry = new THREE.CylinderGeometry(0.18, 0.157, 0.42, 12);
+    const flowSurface = mat(C.methane, { emissive: C.methane, emissiveIntensity: 0.22 });
+    const flowAxis = V3(0, 1, 0), tangent = V3();
+    const gasBands = (count: number) => Array.from({ length: count }, () => {
+      const band = new THREE.Mesh(flowGeometry, flowSurface);
+      root.add(band);
+      return band;
+    });
+    const showFlow = (bands: THREE.Mesh[], path: THREE.Curve<THREE.Vector3>, time: number, on: boolean) => {
+      bands.forEach((band, i) => {
+        band.visible = on;
+        if (!on) return;
+        const u = (i / bands.length + time * 1.45 / path.getLength()) % 1;
+        path.getPointAt(u, band.position);
+        band.quaternion.setFromUnitVectors(flowAxis, path.getTangentAt(u, tangent));
+      });
+    };
+    const g1 = gasBands(4), g2 = gasBands(3), g3 = gasBands(5), g3m = gasBands(2), g3b = gasBands(1);
+    const cwD = DUST(8, C.methane, 0.12),
       wD = DUST(5, C.methane, 0.11);
 
     /* GC-201 + XV-301 + SCADA */
@@ -1631,31 +1576,31 @@ export function PlantWorld({
     const fieldDummy = new THREE.Object3D();
 
     /* Hotspots */
-    const HOT_DEFS: {
-      id: string;
-      c: [number, number, number] | (() => [number, number, number]);
-      r: number;
-    }[] = [
-      { id: "loader", c: () => [LD.g.position.x, 1.4, -6], r: 2.4 },
-      { id: "pmfeed", c: [-27.6, 1.8, -6], r: 1.6 },
-      { id: "grinder", c: [-29.6, 1.2, 0], r: 1.6 },
-      { id: "straw", c: [-30.8, 1.2, 6], r: 2.2 },
-      { id: "mixtank", c: [TX, 1.4, 0], r: 1.8 },
-      { id: "feedtank", c: [FTX, 1.6, 0], r: 2.0 },
-      { id: "pd", c: [DX, 3.4, 0], r: 6.5 },
-      { id: "abs", c: [8.5, 5, 0], r: 4 },
-      { id: "gc", c: [14.9, 1.2, -0.7], r: 1.2 },
-      { id: "xv", c: [14.2, 1.4, 3], r: 0.6 },
-      { id: "scada", c: [19.2, 1.6, -4.6], r: 2.6 },
-      { id: "comp", c: [16.8, 0.9, 3], r: 1.6 },
-      { id: "gauge", c: [17.4, 2.7, 3.8], r: 0.6 },
-      { id: "casc", c: () => [TK.position.x - 1, 2.4, TK.position.z], r: 3.5 },
-      { id: "station", c: [SX, 2.4, SZ], r: 4.5 },
-      { id: "sep", c: [0.3, 3, 11], r: 1.6 },
-      { id: "fom", c: [2.6, 0.6, 11.6], r: 1.2 },
-      { id: "lfom", c: [-4.6, 1.5, 12.4], r: 1.5 },
-      { id: "field", c: [0, 0.5, 26], r: 9 },
-    ];
+    type Anchor = [number, number, number];
+    const anchors: Record<string, Anchor | (() => Anchor)> = {
+      loader: () => [LD.g.position.x, 1.4, -6],
+      pmfeed: [-27.6, 1.8, -6],
+      grinder: [-29.6, 1.2, 0],
+      straw: [-30.8, 1.2, 6],
+      mixtank: [TX, 1.4, 0],
+      feedtank: [FTX, 1.6, 0],
+      pd: [DX, 3.4, 0],
+      pfr: [DX, 4.3, 1.8],
+      memb: [10.4, 2.3, 1.25],
+      scrub: [U2, 7.2, 0.9],
+      abs: [U1, 4.8, 0],
+      gc: [14.9, 1.2, -0.7],
+      xv: [14.2, 1.4, 3],
+      scada: [19.2, 1.6, -4.6],
+      comp: [16.8, 0.9, 3],
+      gauge: [17.4, 2.7, 3.8],
+      casc: () => [TK.position.x - 1, 2.4, TK.position.z],
+      station: [SX, 2.4, SZ],
+      sep: [0.3, 3, 11],
+      fom: [2.6, 0.6, 11.6],
+      lfom: [-4.6, 1.5, 12.4],
+      field: [0, 0.5, 26],
+    };
 
     const KK = [0, 0.075, 0.185, 0.29, 0.338, 0.43, 0.555, 0.615, 0.64, 0.66, 0.68, 0.8, 0.95];
     const KP: ([number, number, number, number, number, number] | null)[] = [
@@ -1689,6 +1634,7 @@ export function PlantWorld({
     let lastF: [number, number] | null = null;
     const PV = new THREE.Vector3();
 
+    const placed: { x: number; y: number }[] = [];
     let lastDigType = digRef.current;
     let lastGasType = gasRef.current;
 
@@ -1789,16 +1735,17 @@ export function PlantWorld({
 
       const chv = lerp(55, 98.4, u),
         open = chv >= 95;
-      along(g1, GP1, tt, 0.09, g > 0.05);
-      along(g2, GP2, tt, 0.12, u > 0.02);
-      along(g3, GP3a, tt, 0.1, u > 0.02 && isMS);
-      along(g3m, GP3m, tt, 0.25, u > 0.02 && !isMS);
-      along(g3b, GP3b, tt, 0.6, u > 0.02 && open);
+      showFlow(g1, GP1, tt, g > 0.05);
+      showFlow(g2, isMS ? GP2 : membraneInlet, tt, u > 0.02);
+      showFlow(g3, GP3a, tt, u > 0.02 && isMS);
+      showFlow(g3m, GP3m, tt, u > 0.02 && !isMS);
+      showFlow(g3b, GP3b, tt, u > 0.02 && open);
       along(cwD, CW, tt, 0.3, u > 0.02 && isMS);
       along(wD, WL, tt, 0.3, u > 0.02 && isMS);
 
       INNER.forEach((v) => {
-        const von = u > 0.02 && (isMS || v.x === U1);
+        v.front.visible = st !== 2;
+        const von = st === 2 && u > 0.02 && (isMS || v.x === U1);
         v.up.forEach((m, i) => {
           const q = (i / v.up.length + tt * 0.3) % 1;
           m.visible = von;
@@ -1962,7 +1909,7 @@ export function PlantWorld({
       lfomMist.instanceMatrix.needsUpdate = true;
 
       const phase = (p - B[st]) / (B[st + 1] - B[st]);
-      const travel = reducedMotion.matches || W <= 860 ? 1 : ss(clamp(phase / 0.5));
+      const travel = reducedMotion.matches ? 1 : ss(clamp(phase / 0.5));
       const cameraProgress = lerp(st ? stops[st - 1] : 0, stops[st], travel);
       let A: number[], Bk: number[], tCam = 0;
       if (cameraProgress <= KK[0]) {
@@ -1982,52 +1929,36 @@ export function PlantWorld({
       }
       tP.set(lerp(A[0], Bk[0], tCam), lerp(A[1], Bk[1], tCam), lerp(A[2], Bk[2], tCam));
       tL.set(lerp(A[3], Bk[3], tCam), lerp(A[4], Bk[4], tCam), lerp(A[5], Bk[5], tCam));
-      const k = first || reducedMotion.matches || W <= 860 ? 1 : 1 - Math.exp(-dt * 3.4);
+      const fit = Math.min(1.7, Math.max(1, 1.42 * H / W));
+      tP.sub(tL).multiplyScalar(fit).add(tL);
+      const k = first || reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 3.4);
       first = false;
       camP.lerp(tP, k);
       camL.lerp(tL, k);
       aim(camP, camL);
 
-      const out: { id: string; x0: number; y0: number; x1: number; y1: number }[] = [];
-      const fy = H / (2 * Math.tan((cam.fov * PI) / 360));
-      HOT_DEFS.forEach((h) => {
-        const c = typeof h.c === "function" ? h.c() : h.c;
-        PV.set(c[0], c[1], c[2]).project(cam);
-        if (PV.z > 1 || Math.abs(PV.x) > 1.02 || Math.abs(PV.y) > 1.02) return;
-        const qx = (PV.x * 0.5 + 0.5) * W;
-        const qy = (-PV.y * 0.5 + 0.5) * H;
-        const dist = cam.position.distanceTo(PV.set(c[0], c[1], c[2]));
-        const r = Math.max(16, Math.min(220, (h.r * fy) / Math.max(0.1, dist)));
-        out.push({ id: h.id, x0: qx - r, y0: qy - r, x1: qx + r, y1: qy + r });
-      });
-      return out;
+      placed.length = 0;
+      for (const [id, button] of markerRefs.current) {
+        const anchor = anchors[id];
+        const point = typeof anchor === "function" ? anchor() : anchor;
+        PV.set(...point).project(cam);
+        const x = (PV.x + 1) * W / 2, y = (1 - PV.y) * H / 2 - 18;
+        const outside = Math.abs(PV.z) > 1 || x < 23 || x > W - 23 || y < 64 || y > H - 28;
+        const overlaps = placed.some(other => Math.hypot(x - other.x, y - other.y) < 45);
+        button.hidden = outside || overlaps;
+        if (!button.hidden) {
+          placed.push({ x, y });
+          button.style.transform = `translate3d(${Math.round(x - 22)}px,${Math.round(y - 22)}px,0)`;
+        }
+      }
     };
 
     return { root, step };
-  }, [tractorSource, mud]);
-
-  const hotElsRef = useRef<HTMLDivElement[]>([]);
-  useEffect(() => {
-    const wrap = wrapRef.current;
-    if (!wrap) return;
-    const els: HTMLDivElement[] = [];
-    for (let i = 0; i < 20; i++) {
-      const e = document.createElement("div");
-      e.className = "hot3 p3ov";
-      e.textContent = "i";
-      e.hidden = true;
-      wrap.appendChild(e);
-      els.push(e);
-    }
-    hotElsRef.current = els;
-    return () => {
-      els.forEach((e) => e.remove());
-    };
-  }, [wrapRef]);
+  }, [tractorSource, mud, markerRefs]);
 
   useFrame((state, delta) => {
     const dt = Math.min(0.05, delta) * 0.56;
-    const out = engine.step(
+    engine.step(
       pSRef.current,
       dt,
       state.clock.elapsedTime * 0.56,
@@ -2036,42 +1967,18 @@ export function PlantWorld({
       state.size.height,
       placeCamera
     );
-    onHotspots(out);
-    hotElsRef.current.forEach((el, i) => {
-      const h = out[i];
-      if (!h) {
-        el.hidden = true;
-        return;
-      }
-      const r = (h.x1 - h.x0) / 2;
-      const cx = (h.x0 + h.x1) / 2;
-      const cy = (h.y0 + h.y1) / 2;
-      const mx = cx + r * 0.62;
-      const my = cy - r * 0.62;
-      if (
-        r < 20 ||
-        mx < 10 ||
-        my < 10 ||
-        mx > state.size.width - 10 ||
-        my > state.size.height - 10
-      ) {
-        el.hidden = true;
-        return;
-      }
-      el.hidden = false;
-      el.style.transform = `translate(${(mx - 11).toFixed(1)}px,${(my - 11).toFixed(1)}px)`;
-    });
+
   });
 
   return (
     <>
       <StudioEnvironment
-        sunPosition={[-18, 36, 28]}
         shadowBounds={48}
         fogNear={120}
         fogFar={300}
       />
       <primitive ref={rootGroupRef} object={engine.root} />
+      <Suspense fallback={null}><BoundaryTrees /></Suspense>
       <group position={[MUD_HOPPER_X,1.82,-6]}>
         <MaterialDischarge stream={mud} width={1.1} depth={1.1} size={0.092} />
       </group>

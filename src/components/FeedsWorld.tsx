@@ -200,6 +200,10 @@ export function FeedsWorld({
   const dischargeFrame = useRef<THREE.Group>(null);
   const discharge = useMemo(createDischarge, []);
   const loadShape = useMemo(() => bulkPileGeometry(0.71,0.48,0.48), []);
+  const bottle = useMemo(() => new THREE.LatheGeometry([
+    [0,0],[0.23,0.025],[0.29,0.09],[0.32,0.19],[0.32,1.87],
+    [0.30,1.99],[0.23,2.09],[0.095,2.17],[0.072,2.2],[0.072,2.28],[0,2.28],
+  ].map(([r,h]) => new THREE.Vector2(r,h)),32), []);
   const ringRefs = useRef<(THREE.Mesh | null)[]>([]);
   const bubRefs = useRef<(THREE.Mesh | null)[]>([]);
 
@@ -324,7 +328,7 @@ export function FeedsWorld({
 
   return (
     <>
-      <StudioEnvironment sunPosition={[-16, 24, 18]} shadowBounds={22} fogNear={55} fogFar={145} />
+      <StudioEnvironment shadowBounds={22} fogNear={55} fogFar={145} />
 
       {/* Ground & Concrete Pad */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
@@ -502,14 +506,23 @@ export function FeedsWorld({
 
         {/* 1 kg CBG Cascade */}
         {[0, 1, 2].map((i) => (
-          <mesh key={i} position={[4.3, 1.1, -0.8 + i * 0.8]} castShadow>
-            <cylinderGeometry args={[0.32, 0.32, 2.2, 18]} />
-            <meshStandardMaterial color="#0878b8" metalness={0.35} roughness={0.35} />
-          </mesh>
+          <group key={i} position={[4.3,0.11,-0.8+i*0.8]}>
+            <mesh geometry={bottle} castShadow>
+              <meshStandardMaterial color="#0878b8" metalness={0.48} roughness={0.35} />
+            </mesh>
+            <mesh position={[0,2.34,0]} castShadow>
+              <cylinderGeometry args={[0.09,0.08,0.14,8]} />
+              <meshStandardMaterial color="#c39a54" metalness={0.78} roughness={0.32} />
+            </mesh>
+          </group>
         ))}
-        <mesh position={[3.0, 3.4, 0]} rotation={[0, 0, Math.PI / 2.6]} castShadow>
-          <cylinderGeometry args={[0.08, 0.08, 3.2, 10]} />
+        <mesh position={[4.3,2.52,0]} rotation={[Math.PI/2,0,0]} castShadow>
+          <cylinderGeometry args={[0.042,0.042,1.88,12]} />
           <meshStandardMaterial color="#9aa5a8" metalness={0.8} roughness={0.25} />
+        </mesh>
+        <mesh position={[4.3,0.07,0]} receiveShadow>
+          <boxGeometry args={[0.92,0.14,2.48]} />
+          <meshStandardMaterial color="#46545a" roughness={0.55} metalness={0.58} />
         </mesh>
 
         <SceneLabel position={[0, 7.6, 0]} className="f3lab h3ov dim" text="Patented CSTR · central agitator + 4 submersible mixers" />

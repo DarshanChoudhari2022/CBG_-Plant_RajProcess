@@ -4,6 +4,7 @@ import Script from "next/script";
 import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import "./globals.css";
 import "./presentation.css";
+import "./plant-tour.css";
 
 const carlito = Carlito({
   weight: ["400", "700"],

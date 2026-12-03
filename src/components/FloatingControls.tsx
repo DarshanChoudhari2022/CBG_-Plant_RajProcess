@@ -52,6 +52,7 @@ export function FloatingControls() {
         );
         const active = on.size > 0;
         document.body.classList.toggle("inStage", active);
+        document.body.classList.toggle("inPlant", [...on].some(stage => stage.closest("#scene")));
         setInStage(active);
       },
       { threshold: 0.35 }
@@ -59,7 +60,7 @@ export function FloatingControls() {
     document.querySelectorAll(".stage, .feedsStage").forEach((s) => io.observe(s));
     return () => {
       io.disconnect();
-      document.body.classList.remove("inStage");
+      document.body.classList.remove("inStage", "inPlant");
     };
   }, []);
 

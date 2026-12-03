@@ -476,8 +476,8 @@ export function FarmWorld({
         tP.current.set(px - hd.x * 7.5, 4.6, pz - hd.z * 7.5 + 4.2);
         tL.current.set(px + hd.x * 3.5, 1.0, pz + hd.z * 3.5 - 0.6);
       } else if (mode === "cut") {
-        tP.current.set(px - hd.x * 8.5, 8.2, pz - hd.z * 8.5 + 1.4);
-        tL.current.set(px + hd.x * 4, 0.4, pz + hd.z * 4);
+        tP.current.set(px - hd.x * 4.8 - hd.z * 8.4, 5.4, pz - hd.z * 4.8 + hd.x * 8.4);
+        tL.current.set(px - hd.x * 0.8, 1.25, pz - hd.z * 0.8);
       } else if (mode === "haul") {
         tP.current.set(px - 9, 6.5, pz + 11);
         tL.current.set(px + 2, 1, pz - 1);
@@ -536,7 +536,6 @@ export function FarmWorld({
   return (
     <>
       <StudioEnvironment
-        sunPosition={[-14, 26, 14]}
         shadowBounds={26}
         fogNear={120}
         fogFar={280}
@@ -682,7 +681,7 @@ export function FarmWorld({
           <meshBasicMaterial
             color="#0878b8"
             transparent
-            opacity={0.2}
+            opacity={0.09}
             depthWrite={false}
           />
         </mesh>
