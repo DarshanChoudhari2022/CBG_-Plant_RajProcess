@@ -242,6 +242,7 @@ export function FarmWorld({
   const labelLaneRef = useRef<HTMLDivElement>(null);
   const poleLightRefs = useRef<(THREE.PointLight | null)[]>([]);
   const poleBulbMatsRef = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
+  const poleConeMatsRef = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
   const tractorLightRef = useRef<THREE.PointLight>(null);
   const headlightMatsRef = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const shedLightRef = useRef<THREE.PointLight>(null);
@@ -542,10 +543,13 @@ export function FarmWorld({
 
     const night = getNightFactor(p, state.clock.getElapsedTime());
     poleLightRefs.current.forEach((l) => {
-      if (l) l.intensity = night * 26;
+      if (l) l.intensity = night * 28;
     });
     poleBulbMatsRef.current.forEach((m) => {
-      if (m) m.emissiveIntensity = night * 2.4;
+      if (m) m.emissiveIntensity = night * 2.8;
+    });
+    poleConeMatsRef.current.forEach((m) => {
+      if (m) m.opacity = night * 0.14;
     });
     if (tractorLightRef.current) tractorLightRef.current.intensity = night * 18;
     headlightMatsRef.current.forEach((m) => {
@@ -608,9 +612,27 @@ export function FarmWorld({
             <meshBasicMaterial color="#e5c86b" transparent opacity={0.85} />
           </mesh>
         ))}
-        {/* Roadside utility poles + night floodlights */}
-        {[-24, -10, 4, 18, 32].map((px, idx) => (
-          <group key={px} position={[px, 0, 11.1]}>
+        {/* Street light poles surrounding all 4 sides of the farm (front road, back canal, left & right perimeters) */}
+        {[
+          // Front haul road (south edge, facing plot)
+          { x: -24, z: 11.1, ry: 0, lit: false },
+          { x: -10, z: 11.1, ry: 0, lit: true },
+          { x: 4, z: 11.1, ry: 0, lit: true },
+          { x: 18, z: 11.1, ry: 0, lit: true },
+          { x: 32, z: 11.1, ry: 0, lit: false },
+          // Back perimeter (north edge behind canal, facing plot)
+          { x: -15, z: -7.2, ry: Math.PI, lit: true },
+          { x: -5, z: -7.2, ry: Math.PI, lit: false },
+          { x: 5, z: -7.2, ry: Math.PI, lit: false },
+          { x: 15, z: -7.2, ry: Math.PI, lit: true },
+          // Left perimeter (west edge, facing plot)
+          { x: -20.8, z: -3.2, ry: -Math.PI / 2, lit: false },
+          { x: -20.8, z: 4.2, ry: -Math.PI / 2, lit: true },
+          // Right perimeter (east edge, facing plot)
+          { x: 20.8, z: -3.2, ry: Math.PI / 2, lit: false },
+          { x: 20.8, z: 4.2, ry: Math.PI / 2, lit: true },
+        ].map(({ x, z, ry, lit }, idx) => (
+          <group key={`${x}_${z}`} position={[x, 0, z]} rotation={[0, ry, 0]}>
             <mesh position={[0, 2.7, 0]} castShadow>
               <cylinderGeometry args={[0.09, 0.12, 5.8, 8]} />
               <meshStandardMaterial color="#594633" roughness={0.92} />
@@ -625,7 +647,7 @@ export function FarmWorld({
               <meshStandardMaterial color="#334155" metalness={0.6} roughness={0.4} />
             </mesh>
             <mesh position={[0, 5.18, -1.02]}>
-              <boxGeometry args={[0.28, 0.1, 0.42]} />
+              <boxGeometry args={[0.3, 0.11, 0.44]} />
               <meshStandardMaterial
                 ref={(el) => {
                   poleBulbMatsRef.current[idx] = el;
@@ -636,7 +658,21 @@ export function FarmWorld({
                 roughness={0.3}
               />
             </mesh>
-            {(px === -10 || px === 4 || px === 18) && (
+            {/* Soft warm light cone at night */}
+            <mesh position={[0, 2.75, -1.02]}>
+              <coneGeometry args={[2.3, 4.8, 14, 1, true]} />
+              <meshBasicMaterial
+                ref={(el) => {
+                  poleConeMatsRef.current[idx] = el;
+                }}
+                color="#ffd98e"
+                transparent
+                opacity={0}
+                depthWrite={false}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+            {lit && (
               <pointLight
                 ref={(el) => {
                   poleLightRefs.current[idx] = el;
@@ -644,8 +680,8 @@ export function FarmWorld({
                 position={[0, 4.9, -1.2]}
                 color="#ffd68a"
                 intensity={0}
-                distance={26}
-                decay={1.55}
+                distance={28}
+                decay={1.5}
               />
             )}
           </group>

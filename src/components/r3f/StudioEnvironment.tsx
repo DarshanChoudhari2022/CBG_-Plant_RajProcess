@@ -45,10 +45,10 @@ export function getSolarPhase(dayP: number, elapsedTime: number) {
 
 export function getNightFactor(dayP: number, elapsedTime: number) {
   const phase = getSolarPhase(dayP, elapsedTime);
-  if (phase >= 0.56 && phase <= 0.99) {
-    // Smoothly ramp up from evening (0.56) through night (0.72..0.92) and down at dawn (0.99)
-    const up = THREE.MathUtils.smoothstep(phase, 0.56, 0.70);
-    const down = 1 - THREE.MathUtils.smoothstep(phase, 0.92, 0.99);
+  if (phase >= 0.50 && phase <= 0.99) {
+    // Turn on as soon as evening/dusk starts getting dark (0.50 -> 0.62) and off at dawn (0.94 -> 0.99)
+    const up = THREE.MathUtils.smoothstep(phase, 0.50, 0.62);
+    const down = 1 - THREE.MathUtils.smoothstep(phase, 0.94, 0.99);
     return up * down;
   }
   return 0;
