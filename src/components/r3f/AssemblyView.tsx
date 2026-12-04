@@ -56,7 +56,7 @@ export default function AssemblyView(props: ViewProps) {
     <hemisphereLight args={["#fff9ed","#8c989b",2.3]} />
     <directionalLight position={[5,8,4]} intensity={2.7} />
     <Suspense fallback={null}>
-      <Environment files="/images/spruit-sunrise-1k.hdr" environmentIntensity={0.7} />
+      <Environment files="/images/kloofendal-light.hdr" environmentIntensity={0.7} />
     </Suspense>
     <TractorParts {...props} />
     <gridHelper args={[24,24,"#a2adaa","#cbd1cb"]} />

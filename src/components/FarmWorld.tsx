@@ -251,6 +251,7 @@ export function FarmWorld({
 
   const M4 = useMemo(() => new THREE.Matrix4(), []);
   const Q = useMemo(() => new THREE.Quaternion(), []);
+  const clumpRotation = useMemo(() => new THREE.Euler(), []);
   const V = useMemo(() => new THREE.Vector3(), []);
   const S = useMemo(() => new THREE.Vector3(), []);
   const AX = useMemo(() => new THREE.Vector3(0, 1, 0), []);
@@ -325,7 +326,8 @@ export function FarmWorld({
       }
 
       const im = grassRef.current;
-      if (im) {
+      if (im) im.visible = mode !== "prep";
+      if (im?.visible) {
         const nowSec = state.clock.getElapsedTime();
         for (let i = 0; i < CL.length; i++) {
           const c = CL[i];
@@ -351,7 +353,7 @@ export function FarmWorld({
           }
           const w = h <= 0 ? 0 : 0.55 + 0.38 * clamp(h / 3.2);
           const sway = h > 0.35 ? Math.sin(nowSec * 2.1 + c.x * 0.45 + c.z * 0.35) * 0.045 * clamp(h / 3.2) : 0;
-          Q.setFromEuler(new THREE.Euler(sway * 0.6, c.x * 7, sway));
+          Q.setFromEuler(clumpRotation.set(sway * 0.6, c.x * 7, sway));
           M4.compose(
             V.set(c.x, 0, c.z),
             Q,

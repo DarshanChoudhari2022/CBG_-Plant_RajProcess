@@ -25,6 +25,15 @@ export function BoundaryTrees({ placements }: { placements?: TreePose[] }) {
     const group = new Group();
     group.name = "Field boundary trees";
     const layout = placements ?? yardTrees();
+    // A single batch bounds the entire grove, including everything behind
+    // the camera. Nearby trees in a cell can be culled together by Three.js.
+    const cells = new Map<string, number[]>();
+    layout.forEach(({ x, z }, i) => {
+      const key = Math.floor(x / 48) + "," + Math.floor(z / 48);
+      const cell = cells.get(key);
+      if (cell) cell.push(i);
+      else cells.set(key, [i]);
+    });
     const time = { value: 0 };
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const pose = new Object3D(), matrix = new Matrix4(), tint = new Color();
@@ -58,20 +67,22 @@ export function BoundaryTrees({ placements }: { placements?: TreePose[] }) {
         materials.push(foliage);
         material = foliage;
       }
-      const batch = new InstancedMesh(part.geometry, material, layout.length);
-      batch.name = part.name;
-      layout.forEach(({x, y, z, height, width, yaw}, i) => {
-        // The source plane tree measures 22.6 m from roots to crown.
-        const scale = height / 22.6;
-        pose.position.set(x, y, z);
-        pose.rotation.y = yaw;
-        pose.scale.set(scale * width, scale, scale * width);
-        pose.updateMatrix();
-        batch.setMatrixAt(i, matrix.multiplyMatrices(pose.matrix, part.matrixWorld));
-        if (leaves) batch.setColorAt(i, tint.setHSL(0.18 + 0.05 * Math.sin(i), 0.13, 0.92 + 0.035 * Math.cos(i * 1.8)));
-      });
-      batch.receiveShadow = true;
-      group.add(batch);
+      for (const cell of cells.values()) {
+        const batch = new InstancedMesh(part.geometry, material, cell.length);
+        batch.name = part.name;
+        cell.forEach((i, slot) => {
+          const { x, y, z, height, width, yaw } = layout[i];
+          const scale = height / 22.6;
+          pose.position.set(x, y, z);
+          pose.rotation.y = yaw;
+          pose.scale.set(scale * width, scale, scale * width);
+          pose.updateMatrix();
+          batch.setMatrixAt(slot, matrix.multiplyMatrices(pose.matrix, part.matrixWorld));
+          if (leaves) batch.setColorAt(slot, tint.setHSL(0.18 + 0.05 * Math.sin(i), 0.13, 0.92 + 0.035 * Math.cos(i * 1.8)));
+        });
+        batch.receiveShadow = true;
+        group.add(batch);
+      }
     });
     return { group, time, motion, materials };
   }, [tree, placements]);
