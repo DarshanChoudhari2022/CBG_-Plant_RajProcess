@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { SCALE, toWorld } from "@/lib/mapProjection";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html, Line, OrbitControls } from "@react-three/drei";
+import { Line, OrbitControls } from "@react-three/drei";
+import { SceneLabel } from "./r3f/SceneLabel";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
@@ -362,18 +363,11 @@ function PlantBeacon({
 
       {/* Selected / Hovered 3D floating tag */}
       {(selected || hovered) && plant.visible && (
-        <Html
+        <SceneLabel
           position={[0, spireH + 0.55, 0]}
-          center
-          distanceFactor={12}
-          style={{ pointerEvents: "none" }}
-        >
-          <div className="pm3dBadge">
-            <span className={`dot ${plant.s}`} />
-            <strong>{plant.n}</strong>
-            <span className="cap">{plant.t} TPD</span>
-          </div>
-        </Html>
+          className={`pm3dBadge ${plant.s}`}
+          text={`${plant.n} · ${plant.t} TPD`}
+        />
       )}
     </group>
   );
@@ -397,15 +391,12 @@ function MapLabels({
       {states.map(([name, lon, lat]) => {
         const [wx, wz] = toWorld(pj(lon, lat), W, H);
         return (
-          <Html
+          <SceneLabel
             key={name}
             position={[wx, 0.56, wz]}
-            center
-            distanceFactor={18}
-            style={{ pointerEvents: "none" }}
-          >
-            <span className="pm3dState">{name}</span>
-          </Html>
+            className="pm3dState"
+            text={name}
+          />
         );
       })}
       {cities.map(([name, lon, lat, major]) => {
@@ -416,13 +407,11 @@ function MapLabels({
               <sphereGeometry args={[major ? 0.065 : 0.045, 12, 12]} />
               <meshBasicMaterial color="#475569" />
             </mesh>
-            <Html
-              position={[0.15, 0.1, 0]}
-              distanceFactor={16}
-              style={{ pointerEvents: "none" }}
-            >
-              <span className={`pm3dCity${major ? " major" : ""}`}>{name}</span>
-            </Html>
+            <SceneLabel
+              position={[0.15, 0.14, 0]}
+              className={`pm3dCity${major ? " major" : ""}`}
+              text={name}
+            />
           </group>
         );
       })}
