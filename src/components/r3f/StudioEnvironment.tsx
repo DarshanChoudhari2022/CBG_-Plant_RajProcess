@@ -39,13 +39,28 @@ interface SkyStop {
   envInt: number;
 }
 
+export function getSolarPhase(dayP: number, elapsedTime: number) {
+  return (dayP * 4.0 + elapsedTime * 0.012 + 0.08) % 1;
+}
+
+export function getNightFactor(dayP: number, elapsedTime: number) {
+  const phase = getSolarPhase(dayP, elapsedTime);
+  if (phase >= 0.56 && phase <= 0.99) {
+    // Smoothly ramp up from evening (0.56) through night (0.72..0.92) and down at dawn (0.99)
+    const up = THREE.MathUtils.smoothstep(phase, 0.56, 0.70);
+    const down = 1 - THREE.MathUtils.smoothstep(phase, 0.92, 0.99);
+    return up * down;
+  }
+  return 0;
+}
+
 const SKY_STOPS: SkyStop[] = [
   { t: 0.0, sky: "#f2c199", fog: "#e5b89a", sun: "#ffba75", hemiSky: "#ffe0bd", hemiGround: "#8d7456", sunInt: 1.15, hemiInt: 0.6, envInt: 0.55 }, // Dawn / Early Morning
   { t: 0.16, sky: "#cbe4f5", fog: "#c2d6e6", sun: "#fff0d6", hemiSky: "#e0f0ff", hemiGround: "#93805c", sunInt: 1.6, hemiInt: 0.72, envInt: 0.78 }, // Late Morning
   { t: 0.36, sky: "#bfe0f7", fog: "#b9cde0", sun: "#fff7ea", hemiSky: "#e6f3ff", hemiGround: "#9a8968", sunInt: 1.85, hemiInt: 0.78, envInt: 0.85 }, // Afternoon
   { t: 0.58, sky: "#f09d67", fog: "#db9068", sun: "#ff8840", hemiSky: "#ffc59c", hemiGround: "#755d47", sunInt: 1.35, hemiInt: 0.55, envInt: 0.5 }, // Golden Evening
-  { t: 0.70, sky: "#23345a", fog: "#1e2c4a", sun: "#7ea2f2", hemiSky: "#344c80", hemiGround: "#222938", sunInt: 0.45, hemiInt: 0.3, envInt: 0.22 }, // Dusk
-  { t: 0.85, sky: "#0b1529", fog: "#0e1a30", sun: "#88acf8", hemiSky: "#23365e", hemiGround: "#151c28", sunInt: 0.42, hemiInt: 0.26, envInt: 0.16 }, // Night
+  { t: 0.70, sky: "#23345a", fog: "#1e2c4a", sun: "#7ea2f2", hemiSky: "#3a548c", hemiGround: "#263042", sunInt: 0.55, hemiInt: 0.38, envInt: 0.25 }, // Dusk
+  { t: 0.85, sky: "#0b1529", fog: "#0e1a30", sun: "#88acf8", hemiSky: "#2a406e", hemiGround: "#1c2536", sunInt: 0.52, hemiInt: 0.34, envInt: 0.2 }, // Night
   { t: 1.0, sky: "#f2c199", fog: "#e5b89a", sun: "#ffba75", hemiSky: "#ffe0bd", hemiGround: "#8d7456", sunInt: 1.15, hemiInt: 0.6, envInt: 0.55 }, // Wrap Dawn
 ];
 
@@ -83,7 +98,7 @@ function DayNightController({
   useFrame(({ clock }) => {
     const dayP = dayProgressRef?.current ?? 0;
     // As farm days progress (0..1) + gentle real-time drift, cycle through Morning -> Afternoon -> Evening -> Night
-    const phase = (dayP * 4.0 + clock.getElapsedTime() * 0.012 + 0.08) % 1;
+    const phase = getSolarPhase(dayP, clock.getElapsedTime());
     const { a, b, k } = sampleSky(phase);
 
     if (scene.background instanceof THREE.Color) {

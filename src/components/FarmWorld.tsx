@@ -17,7 +17,7 @@ import {
   sampleFarmSurface,
   stepVehiclePhysics,
 } from "@/lib/vehiclePhysics";
-import { StudioEnvironment } from "./r3f/StudioEnvironment";
+import { getNightFactor, StudioEnvironment } from "./r3f/StudioEnvironment";
 import { CUTS, dayAt } from "./farmTimeline";
 import { bulkPileGeometry } from "@/lib/bulkPile";
 import { napierClumpGeometry } from "@/lib/napierClump";
@@ -240,6 +240,12 @@ export function FarmWorld({
   const labelGateRef = useRef<HTMLDivElement>(null);
   const labelRowRef = useRef<HTMLDivElement>(null);
   const labelLaneRef = useRef<HTMLDivElement>(null);
+  const poleLightRefs = useRef<(THREE.PointLight | null)[]>([]);
+  const poleBulbMatsRef = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
+  const tractorLightRef = useRef<THREE.PointLight>(null);
+  const headlightMatsRef = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
+  const shedLightRef = useRef<THREE.PointLight>(null);
+  const shedLampMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
   const camP = useRef(new THREE.Vector3(-24, 10, 18));
   const camL = useRef(new THREE.Vector3(0, 1, 0));
@@ -533,6 +539,20 @@ export function FarmWorld({
           mode === "plant" ? "4 ft LANE · WHEELS RUN HERE" : "4 ft LANE";
       }
     }
+
+    const night = getNightFactor(p, state.clock.getElapsedTime());
+    poleLightRefs.current.forEach((l) => {
+      if (l) l.intensity = night * 26;
+    });
+    poleBulbMatsRef.current.forEach((m) => {
+      if (m) m.emissiveIntensity = night * 2.4;
+    });
+    if (tractorLightRef.current) tractorLightRef.current.intensity = night * 18;
+    headlightMatsRef.current.forEach((m) => {
+      if (m) m.emissiveIntensity = night * 2.8;
+    });
+    if (shedLightRef.current) shedLightRef.current.intensity = night * 14;
+    if (shedLampMatRef.current) shedLampMatRef.current.emissiveIntensity = night * 2.2;
   });
 
   return (
@@ -588,8 +608,8 @@ export function FarmWorld({
             <meshBasicMaterial color="#e5c86b" transparent opacity={0.85} />
           </mesh>
         ))}
-        {/* Roadside utility poles */}
-        {[-24, -10, 4, 18, 32].map((px) => (
+        {/* Roadside utility poles + night floodlights */}
+        {[-24, -10, 4, 18, 32].map((px, idx) => (
           <group key={px} position={[px, 0, 11.1]}>
             <mesh position={[0, 2.7, 0]} castShadow>
               <cylinderGeometry args={[0.09, 0.12, 5.8, 8]} />
@@ -599,6 +619,35 @@ export function FarmWorld({
               <boxGeometry args={[0.12, 0.12, 1.3]} />
               <meshStandardMaterial color="#42362a" roughness={0.9} />
             </mesh>
+            {/* Lamp arm extending toward farm plot */}
+            <mesh position={[0, 5.1, -0.55]} rotation={[0.25, 0, 0]}>
+              <cylinderGeometry args={[0.03, 0.035, 1.1, 6]} />
+              <meshStandardMaterial color="#334155" metalness={0.6} roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 5.18, -1.02]}>
+              <boxGeometry args={[0.28, 0.1, 0.42]} />
+              <meshStandardMaterial
+                ref={(el) => {
+                  poleBulbMatsRef.current[idx] = el;
+                }}
+                color="#fff3d6"
+                emissive="#ffcf70"
+                emissiveIntensity={0}
+                roughness={0.3}
+              />
+            </mesh>
+            {(px === -10 || px === 4 || px === 18) && (
+              <pointLight
+                ref={(el) => {
+                  poleLightRefs.current[idx] = el;
+                }}
+                position={[0, 4.9, -1.2]}
+                color="#ffd68a"
+                intensity={0}
+                distance={26}
+                decay={1.55}
+              />
+            )}
           </group>
         ))}
       </group>
@@ -695,6 +744,29 @@ export function FarmWorld({
       <group ref={rigRef}>
         <group scale={0.78}>
           <Suspense fallback={null}><Tractor /></Suspense>
+          {/* Tractor front headlights for night operations */}
+          {[-0.36, 0.36].map((hz, i) => (
+            <mesh key={hz} position={[1.82, 0.92, hz]}>
+              <sphereGeometry args={[0.08, 10, 10]} />
+              <meshStandardMaterial
+                ref={(el) => {
+                  headlightMatsRef.current[i] = el;
+                }}
+                color="#fffbe8"
+                emissive="#fff2b8"
+                emissiveIntensity={0}
+                roughness={0.2}
+              />
+            </mesh>
+          ))}
+          <pointLight
+            ref={tractorLightRef}
+            position={[3.1, 1.25, 0]}
+            color="#fff2cc"
+            intensity={0}
+            distance={18}
+            decay={1.65}
+          />
 
           {/* Farmer seated inside cab */}
           <group position={[-0.64, -0.34, 0]}>
@@ -1032,6 +1104,25 @@ export function FarmWorld({
           <boxGeometry args={[1, 1.7, 0.05]} />
           <meshStandardMaterial color="#14302b" />
         </mesh>
+        {/* Shed porch night light */}
+        <mesh position={[0.7, 2.15, 1.56]}>
+          <sphereGeometry args={[0.11, 10, 10]} />
+          <meshStandardMaterial
+            ref={shedLampMatRef}
+            color="#fff4db"
+            emissive="#ffcf70"
+            emissiveIntensity={0}
+            roughness={0.25}
+          />
+        </mesh>
+        <pointLight
+          ref={shedLightRef}
+          position={[0.7, 2.05, 1.9]}
+          color="#ffd68a"
+          intensity={0}
+          distance={16}
+          decay={1.6}
+        />
       </group>
     </>
   );
