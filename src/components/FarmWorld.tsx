@@ -1063,16 +1063,16 @@ export function FarmWorld({
       <SceneLabel position={[-2, 3.4, PAIRZ[1]]} labelRef={labelRowRef} className="f3lab dim" text="Paired row · 18 in apart" />
       <SceneLabel position={[-6, 0.3, LANEZ[1]]} labelRef={labelLaneRef} className="f3lab dim lane" />
 
-      {/* Plant Gate */}
-      <group position={[24, 0, 6.4]}>
-        {[-1.7, 1.7].map((z) => (
+      {/* Plant Gate centered over haul road (z = 8.6, width 3.4 -> posts outside edges at ±2.1) */}
+      <group position={[24, 0, 8.6]}>
+        {[-2.1, 2.1].map((z) => (
           <mesh key={z} position={[0, 1.7, z]} castShadow>
             <boxGeometry args={[0.25, 3.4, 0.25]} />
             <meshStandardMaterial color="#14302b" roughness={0.5} />
           </mesh>
         ))}
         <mesh position={[0, 3.6, 0]} rotation={[0, -Math.PI / 2, 0]}>
-          <planeGeometry args={[4, 1]} />
+          <planeGeometry args={[4.5, 1.05]} />
           <meshBasicMaterial map={gateSignTex} side={THREE.DoubleSide} />
         </mesh>
         <SceneLabel position={[0, 4.5, 0]} labelRef={labelGateRef} className="f3lab dark" text="Raj Farm → CBG plant feed yard" />
