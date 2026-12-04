@@ -33,8 +33,9 @@ export function FeedsSection() {
       </div>
       <div className="feedsStage" id="fstage" data-lenis-prevent={inspecting || undefined}>
         <InspectionToggle active={inspecting} onChange={setInspecting} />
-        <SceneViewport visited={visited} preload={loadWorld}
-              frameloop={visible ? "always" : "never"}
+        <div className="feedCanvas">
+        <SceneViewport preview="/images/feeds-preview.webp" distantTractor visited={visited} preload={loadWorld}
+              frameloop={visible ? "always" : "demand"}
           shadows
           dpr={[1, 1.5]}
           camera={{ position: [0, 16, 30], fov: 34, near: 0.3, far: 500 }}
@@ -48,6 +49,19 @@ export function FeedsSection() {
             onAutoSelect={(idx) => setFSel(idx)}
           />}
         </SceneViewport>
+        </div>
+        <label className="phoneFeed">
+          <span>Feedstock per 1 kg of CBG</span>
+          <select value={fUser ? fSel : -1} onChange={event => {
+            setInspecting(false);
+            setFUser(true);
+            setFSel(Number(event.target.value));
+          }}>
+            <option value={-1}>All six feedstocks</option>
+            {FEED6.map((feed, i) => <option key={feed.k} value={i}>{feed.n} · {feed.r} kg</option>)}
+          </select>
+          <small>Patented CSTR · central agitator + 4 submersible mixers</small>
+        </label>
         <div
           className="fchips"
           id="fchips"

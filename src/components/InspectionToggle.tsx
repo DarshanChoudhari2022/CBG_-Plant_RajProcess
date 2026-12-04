@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSmoothScroll } from "./SmoothScrollProvider";
 
-export function InspectionToggle({ active, onChange, compact = false }: {
+export function InspectionToggle({ active, onChange, compact: alwaysCompact = false }: {
   active: boolean;
   onChange: (value: boolean) => void;
   compact?: boolean;
@@ -13,6 +13,15 @@ export function InspectionToggle({ active, onChange, compact = false }: {
   const button = useRef<HTMLButtonElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [phone, setPhone] = useState(false);
+  const compact = alwaysCompact || phone;
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 860px)");
+    const resize = () => setPhone(media.matches);
+    resize();
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [rotated, setRotated] = useState(false);
   const [touring, setTouring] = useState(false);
@@ -174,6 +183,7 @@ export function InspectionToggle({ active, onChange, compact = false }: {
   };
 
   const handleTourToggle = () => {
+    setToolsOpen(false);
     if (touring) {
       window.dispatchEvent(new Event("raj:pause-tour"));
     } else {
@@ -231,7 +241,7 @@ export function InspectionToggle({ active, onChange, compact = false }: {
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M8 5v14l11-7z" />
                 </svg>
-                <span>Continue Tour</span>
+                <span>Play tour</span>
               </>
             )}
           </button>
@@ -252,7 +262,7 @@ export function InspectionToggle({ active, onChange, compact = false }: {
           className={`rotateBtn${rotated ? " isActive" : ""}`}
           aria-pressed={rotated}
           title={rotated ? "Exit landscape view" : "Rotate phone to landscape"}
-          onClick={toggleRotatePhone}
+          onClick={() => { setToolsOpen(false); void toggleRotatePhone(); }}
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
             <rect x="6" y="3" width="12" height="18" rx="2" />
@@ -266,7 +276,7 @@ export function InspectionToggle({ active, onChange, compact = false }: {
           className={isFullscreen ? "isActive" : undefined}
           aria-pressed={isFullscreen}
           title={isFullscreen ? "Exit full screen" : "Play in full screen"}
-          onClick={toggleFullscreen}
+          onClick={() => { setToolsOpen(false); void toggleFullscreen(); }}
         >
           {isFullscreen ? (
             <>
@@ -284,6 +294,7 @@ export function InspectionToggle({ active, onChange, compact = false }: {
             </>
           )}
         </button>
+        {phone && <a className="tourContact" href="https://wa.me/918484949040" target="_blank" rel="noopener noreferrer">Contact on WhatsApp ↗</a>}
         </div>
       </div>
       {active && !isFullscreen && (

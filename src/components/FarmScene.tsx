@@ -50,6 +50,7 @@ export function FarmScene() {
     pFRef.current = clamp(-bounds.top / Math.max(1, bounds.height - window.innerHeight));
     let lastNow = performance.now();
     let rafId = 0;
+    let lastRenderedProgress = -1;
 
     const frame = (now: number) => {
       rafId = requestAnimationFrame(frame);
@@ -59,7 +60,10 @@ export function FarmScene() {
       const r = sec.getBoundingClientRect();
       const target = clamp(-r.top / Math.max(1, r.height - window.innerHeight));
       pFRef.current += (target - pFRef.current) * (reduce ? 1 : Math.min(1, dt * 4));
+      if (Math.abs(target - pFRef.current) < 0.000001) pFRef.current = target;
       const pF = pFRef.current;
+      if (pF === lastRenderedProgress) return;
+      lastRenderedProgress = pF;
 
       let fs = FB.findIndex((b, i) => i < 5 && pF < FB[i + 1]);
       if (fs < 0) fs = 4;
@@ -244,6 +248,9 @@ export function FarmScene() {
             <div className="guideNav">
               <button type="button" disabled={curF === 0} onClick={() => jumpTo(curF - 1)}>← Previous</button>
               <span>{curF + 1} / {FUNITS.length}</span>
+              <select className="phoneFarmStep" aria-label="Farm stage" value={curF} onChange={event => jumpTo(Number(event.target.value))}>
+                {FUNITS.map((label, i) => <option key={label} value={i}>{i + 1} · {label}</option>)}
+              </select>
               <button type="button" disabled={curF === FUNITS.length - 1} onClick={() => jumpTo(curF + 1)}>Next →</button>
             </div>
             <div className="rail r5" id="frail" ref={railRef}>
@@ -276,8 +283,8 @@ export function FarmScene() {
 
           <InspectionToggle active={inspecting} onChange={setInspecting} />
           <div className="canvasWrap" data-lenis-prevent={inspecting || undefined}>
-            <SceneViewport visited={visited} preload={loadWorld}
-              frameloop={visible ? "always" : "never"}
+            <SceneViewport preview="/images/farm-preview.webp" visited={visited} preload={loadWorld}
+              frameloop={visible ? "always" : "demand"}
               shadows
               dpr={[1, 1.5]}
               camera={{ position: [-24, 10, 18], fov: 38, near: 0.3, far: 400 }}

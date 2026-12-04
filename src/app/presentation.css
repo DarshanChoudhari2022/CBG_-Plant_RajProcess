@@ -133,3 +133,15 @@ body:has(.assemblyDialog[open]) { overflow: hidden; }
   .heroActions .cue { max-width: 17ch; font-size: 12px; }
   .plantPortrait figcaption { font-size: 11px; padding: 30px 12px 10px; }
 }
+
+.resourceHead nav { display:flex; flex-wrap:wrap; gap:10px; }
+.resourceHead nav a { display:inline-flex; align-items:center; min-height:44px; padding:9px 16px; border-radius:6px; background:white; color:#123b55; text-decoration:none; font-weight:700; }
+.resourceHead nav a:hover { background:#dcebf4; }
+.resourceHead { background: #173647; color: white; padding-block: clamp(32px,5vw,78px); }
+.resourceHead h1 { font: 700 clamp(40px,5.8vw,84px)/1.05 var(--f-display); letter-spacing: -.05em; margin: 22px 0 10px; }
+.resourceHead p { font-size: 18px; max-width: 58ch; margin: 0 0 24px; }
+.resourceHead .wrap > a { color: #d1e3e8; }
+.serviceOffer { padding-block: 36px; }
+.resourcePage [id], #feeds { scroll-margin-top: 70px; }
+
+.scenePreview { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }

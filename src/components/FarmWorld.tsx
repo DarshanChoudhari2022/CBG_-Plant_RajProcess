@@ -483,8 +483,8 @@ export function FarmWorld({
         tL.current.set(px + 2, 1, pz - 1);
       } else {
         const a = clamp((p - 0.3) / 0.55);
-        tP.current.set(lerp(-26, -21, a), lerp(7.5, 5.5, a), lerp(4.5, 2.2, a));
-        tL.current.set(6, 0.6, 0);
+        tP.current.set(lerp(-26, -21, a), lerp(5.3, 4.6, a), lerp(4.5, 2.2, a));
+        tL.current.set(6, 2.6, 0);
       }
 
       if (state.size.width < state.size.height && rig.visible) {

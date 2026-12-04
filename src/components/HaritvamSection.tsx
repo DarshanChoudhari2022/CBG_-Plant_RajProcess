@@ -325,7 +325,7 @@ export function HaritvamSection() {
                         <BottleSvg src={art.f} id={`bf${i}`} />
                       ) : (
                         /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={art.f} alt={`${label} pack, front`} />
+                        <img loading="lazy" decoding="async" src={art.f} alt={`${label} pack, front`} />
                       )}
                     </div>
                     <div className="face bk">
@@ -335,7 +335,7 @@ export function HaritvamSection() {
                         <BottleSvg src={art.b} id={`bb${i}`} />
                       ) : (
                         /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={art.b} alt={`${label} pack, back`} />
+                        <img loading="lazy" decoding="async" src={art.b} alt={`${label} pack, back`} />
                       )}
                     </div>
                   </div>
@@ -413,7 +413,7 @@ export function HaritvamSection() {
             <b>FOM and LFOM</b> &mdash; and we help you with FCO licensing,
             labelling and buy-back too.
           </p>
-          <a href="#services">See our plant services &rarr;</a>
+          <a href="/services#services">See our plant services &rarr;</a>
         </div>
         <div className="hvShop">
           <p>

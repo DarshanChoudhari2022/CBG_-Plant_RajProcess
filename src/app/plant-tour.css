@@ -140,3 +140,70 @@ body.inPlant .wa { bottom: 61px; right: 14px; }
 #scene .plantStage[data-rotated] { grid-template: minmax(0, 1fr) / minmax(220px, 30%) minmax(0, 1fr); min-height: 0; max-height: none; }
 #scene .plantStage[data-rotated] .plantGuide, #scene .plantStage[data-rotated] .plantFrame { grid-row: 1; max-height: none; }
 #scene .plantStage[data-rotated][data-guide="closed"] { grid-template-columns: minmax(0,1fr); }
+
+.feedCanvas { position: absolute; inset: 0; }
+.phoneFeed, .phoneFarmStep { display: none; }
+
+@media (max-width: 860px) {
+  body.inStage :is(.rotateHint, #tour, #waBtn) { display: none; }
+  .tourContact { display: flex; align-items: center; min-height: 44px; padding: 4px 10px; color: white; font-size: 14px; }
+  .plantToolMenu { max-height: calc(100dvh - 132px); overflow-y: auto; }
+  :is(#feeds, #farm, #scene) .inspectionTools button { min-height: 44px; }
+  :is(#farm, #feeds) .inspectionTools {
+    position: relative; inset: auto; grid-area: tools; max-width: none;
+    width: 100%; background: #112c48; z-index: 7;
+  }
+  :is(#farm, #feeds) .inspectionRow {
+    position: relative; display: flex; flex-wrap: nowrap; gap: 4px; padding: 2px 8px;
+    border: 0; border-radius: 0; box-shadow: none; background: transparent;
+  }
+  :is(#farm, #feeds) .plantToolMenu { left: 8px; top: 100%; }
+  :is(#farm, #feeds) .inspectionHint { position: absolute; top: 100%; left: 8px; }
+  #feeds .feedsStage {
+    display: grid; grid-template: "tools" auto "world" minmax(0,1fr) "choose" auto / 1fr;
+    min-height: min(410px, 86dvh); height: min(76dvh, 690px);
+  }
+  #feeds .feedCanvas { grid-area: world; position: relative; inset: auto; overflow: hidden; }
+  #feeds .fchips, #feeds .sceneLabel.dim, #feeds .sceneLabel.lane { display: none; }
+  #feeds .phoneFeed {
+    grid-area: choose; display: grid; gap: 4px; background: var(--paper);
+    padding: 8px 14px; border-top: 1px solid var(--line); font: 600 13px var(--f-body);
+  }
+  .phoneFeed small { font-weight: 400; color: var(--muted); }
+  .phoneFeed select, .phoneFarmStep {
+    min-width: 0; min-height: 44px; border: 1px solid #9dacb7; border-radius: 6px;
+    background: white; color: var(--raj-blue); padding-inline: 8px; font: 600 14px var(--f-body);
+  }
+  #farm .stage {
+    --farm-top: 54px; top: var(--farm-top); height: calc(100dvh - var(--farm-top)); min-height: 0;
+    display: grid; grid-template: "tools" auto "world" minmax(0,1fr) "guide" auto / minmax(0,1fr);
+  }
+  #farm .stage:fullscreen, #feeds .feedsStage:fullscreen, #scene .plantStage:fullscreen { display: grid !important; }
+  #farm .stage:fullscreen, #farm .stage[data-rotated] { --farm-top: 0px; }
+  #farm .stage .canvasWrap { grid-area: world; position: relative !important; inset: auto !important; overflow: hidden; }
+  #farm .stage .copy {
+    grid-area: guide; display: flex; flex-direction: column; gap: 4px; min-height: 0;
+    position: relative !important; inset: auto !important; width: auto !important; max-height: 43dvh !important;
+    padding: 9px 12px max(6px,env(safe-area-inset-bottom)) !important; overflow: hidden;
+    border: 0; border-top: 1px solid var(--line); border-radius: 0 !important;
+  }
+  #farm .stage .panels { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
+  #farm .stage .guideNav { flex: none; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: stretch; gap: 6px; margin: 0; padding-top: 5px; border-top: 1px solid var(--line); }
+  #farm .guideNav button { min-height: 44px; padding: 4px 10px; }
+  #farm .phoneFarmStep { display: block; width: 100%; }
+  #farm .guideNav span, #farm .rail, #farm .hud { display: none; }
+  #farm .stage .f3ov { top: auto !important; right: auto !important; bottom: 5px !important; left: 6px !important; transform-origin: bottom left; }
+  #farm .f3day { padding: 3px 6px; display: inline-flex; align-items: center; gap: 6px; }
+  #farm .f3day b { font-size: 23px; }
+  #farm .f3day i { margin: 0; }
+}
+@media (max-width: 860px) and (orientation: landscape) {
+  #farm .stage { grid-template: "guide tools" auto "guide world" minmax(0,1fr) / minmax(220px,35%) minmax(0,1fr); }
+  #farm .stage .copy { max-height: none !important; }
+  #feeds .feedsStage { height: 89dvh; min-height: 0; grid-template: "tools choose" auto "world choose" minmax(0,1fr) / 1fr minmax(185px,29%); }
+  #feeds .phoneFeed { align-content: center; }
+}
+@media (max-width: 860px) {
+  #farm .stage[data-rotated] { grid-template: "guide tools" auto "guide world" minmax(0,1fr) / minmax(220px,35%) minmax(0,1fr); }
+  #farm .stage[data-rotated] .copy { max-height: none !important; }
+}

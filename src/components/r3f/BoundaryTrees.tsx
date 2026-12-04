@@ -1,40 +1,84 @@
 import { useEffect, useMemo } from "react";
-import { Group, InstancedMesh, Matrix4, Mesh, Object3D } from "three";
+import { useFrame } from "@react-three/fiber";
+import { Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D } from "three";
 import { useSceneModel } from "@/lib/sceneModels";
 import { isLiteDevice } from "@/lib/sceneMath";
 
-export function BoundaryTrees() {
+export interface TreePose { x: number; y: number; z: number; height: number; width: number; yaw: number }
+
+function yardTrees(): TreePose[] {
+  const count = isLiteDevice() ? 14 : 24;
+  const trees: TreePose[] = [];
+  for (let i = 0; i < count; i++) {
+    const angle = i / count * Math.PI * 2;
+    const x = 6 + Math.cos(angle) * (59 + 3 * Math.sin(i * 1.4));
+    const z = 10 + Math.sin(angle) * (35 + 3 * Math.cos(i * 2.3));
+    if (x > 25 && z > 9 && z < 15) continue;
+    trees.push({ x, z, y: -0.1, yaw: i * 2.4, height: 6.1 + 1.8 * Math.cos(i * 1.7), width: 0.92 });
+  }
+  return trees;
+}
+
+export function BoundaryTrees({ placements }: { placements?: TreePose[] }) {
   const tree = useSceneModel("/models/plane-tree.glb");
   const grove = useMemo(() => {
     const group = new Group();
-    const placements: Matrix4[] = [];
-    const pose = new Object3D();
-    const count = isLiteDevice() ? 14 : 24;
-    for (let i=0; i<count; i++) {
-      const angle = i/count * Math.PI*2;
-      const x = 6 + Math.cos(angle)*(59+3*Math.sin(i*1.4));
-      const z = 10 + Math.sin(angle)*(35+3*Math.cos(i*2.3));
-      if (x>25 && z>9 && z<15) continue;
-      pose.position.set(x,-0.18,z);
-      pose.rotation.y = i*2.4;
-      pose.scale.setScalar(0.25 + 0.09*Math.cos(i*1.7));
-      pose.updateMatrix();
-      placements.push(pose.matrix.clone());
-    }
-    tree.updateWorldMatrix(true,true);
+    group.name = "Field boundary trees";
+    const layout = placements ?? yardTrees();
+    const time = { value: 0 };
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const pose = new Object3D(), matrix = new Matrix4(), tint = new Color();
+    const materials: MeshStandardMaterial[] = [];
+    tree.updateWorldMatrix(true, true);
     tree.traverse(part => {
       if (!(part instanceof Mesh)) return;
-      const batch = new InstancedMesh(part.geometry,part.material,placements.length);
-      for (const [i,placement] of placements.entries()) {
-        batch.setMatrixAt(i,new Matrix4().multiplyMatrices(placement,part.matrixWorld));
+      const leaves = part.name.startsWith("leaves");
+      let material = part.material;
+      if (leaves && material instanceof MeshStandardMaterial) {
+        const foliage = material.clone();
+        foliage.alphaTest = 0.32;
+        foliage.alphaToCoverage = true;
+        foliage.onBeforeCompile = shader => {
+          shader.uniforms.groveTime = time;
+          shader.vertexShader = "uniform float groveTime;\n" + shader.vertexShader.replace("#include <begin_vertex>", `
+            #include <begin_vertex>
+            float phase = dot(instanceMatrix[3].xz, vec2(0.19, 0.13));
+            float bend = smoothstep(-0.8, 0.9, position.y);
+            transformed.x += bend * (0.015 * sin(phase + groveTime) + 0.005 * sin(position.z * 8.0 + groveTime * 2.1));
+          `);
+          // A thin leaf transmits some sunlight even when its back faces the camera.
+          shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_end>", `
+            #include <lights_fragment_end>
+            #if NUM_DIR_LIGHTS > 0
+              float throughLeaf = max(0.0, -dot(normal, directionalLights[0].direction));
+              reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * throughLeaf * 0.28;
+            #endif
+          `);
+        };
+        materials.push(foliage);
+        material = foliage;
       }
-      batch.receiveShadow=true;
+      const batch = new InstancedMesh(part.geometry, material, layout.length);
+      batch.name = part.name;
+      layout.forEach(({x, y, z, height, width, yaw}, i) => {
+        // The source plane tree measures 22.6 m from roots to crown.
+        const scale = height / 22.6;
+        pose.position.set(x, y, z);
+        pose.rotation.y = yaw;
+        pose.scale.set(scale * width, scale, scale * width);
+        pose.updateMatrix();
+        batch.setMatrixAt(i, matrix.multiplyMatrices(pose.matrix, part.matrixWorld));
+        if (leaves) batch.setColorAt(i, tint.setHSL(0.18 + 0.05 * Math.sin(i), 0.13, 0.92 + 0.035 * Math.cos(i * 1.8)));
+      });
+      batch.receiveShadow = true;
       group.add(batch);
     });
-    return group;
-  }, [tree]);
-  useEffect(() => () => { grove.children.forEach(child => {
-    if (child instanceof InstancedMesh) child.dispose();
-  }); }, [grove]);
-  return <primitive object={grove} dispose={null} />;
+    return { group, time, motion, materials };
+  }, [tree, placements]);
+  useFrame((_, delta) => { if (!grove.motion.matches) grove.time.value += Math.min(delta, 0.1); });
+  useEffect(() => () => {
+    grove.group.children.forEach(child => { if (child instanceof InstancedMesh) child.dispose(); });
+    grove.materials.forEach(material => material.dispose());
+  }, [grove]);
+  return <primitive object={grove.group} dispose={null} />;
 }

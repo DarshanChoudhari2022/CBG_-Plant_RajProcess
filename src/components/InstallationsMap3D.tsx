@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { SCALE, toWorld } from "@/lib/mapProjection";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -26,6 +27,7 @@ export interface CameraTarget {
 }
 
 interface Props {
+  visible: boolean;
   W: number;
   H: number;
   east: [number, number][];
@@ -40,16 +42,6 @@ interface Props {
   onHover: (idx: number | null) => void;
   cameraTarget: CameraTarget;
   zoomStepNonce: { dir: 1 | -1; nonce: number } | null;
-}
-
-const SCALE = 0.015;
-
-export function toWorld(
-  xy: [number, number],
-  W: number,
-  H: number
-): [number, number] {
-  return [(xy[0] - W / 2) * SCALE, (xy[1] - H / 2) * SCALE];
 }
 
 function Landmass3D({
@@ -504,7 +496,8 @@ export function InstallationsMap3D(props: Props) {
   return (
     <Canvas
       shadows
-      dpr={[1, 2]}
+      frameloop={props.visible ? "always" : "never"}
+      dpr={[1, 1.5]}
       camera={{ position: [0, 12.5, 13.5], fov: 40, near: 0.1, far: 120 }}
       onPointerMissed={() => props.onSelect(null)}
       style={{ width: "100%", height: "100%" }}

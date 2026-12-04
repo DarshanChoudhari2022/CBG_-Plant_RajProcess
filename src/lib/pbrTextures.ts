@@ -1,3 +1,4 @@
+import { isLiteDevice } from "./sceneMath";
 import * as THREE from "three";
 
 type Surface = "grass" | "concrete" | "asphalt" | "soil" | "steel";
@@ -8,14 +9,33 @@ interface SurfaceMaps {
 }
 const sets = new Map<string, SurfaceMaps>();
 const loader = new THREE.TextureLoader();
+const sources = new Map<string, { base: THREE.Texture; waiting: THREE.Texture[] }>();
+
+function surfaceTexture(url: string) {
+  let source = sources.get(url);
+  if (!source) {
+    const waiting: THREE.Texture[] = [];
+    const base = loader.load(url, () => {
+      for (const variant of waiting) variant.needsUpdate = true;
+      waiting.length = 0;
+    });
+    source = { base, waiting };
+    sources.set(url, source);
+  }
+  // UV repeats belong to the material variant. Decoded pixels and GPU storage can be shared.
+  const texture = source.base.clone();
+  if (!source.base.image) source.waiting.push(texture);
+  return texture;
+}
 
 // Photo-scanned color, OpenGL normal and microsurface roughness from Poly Haven.
 export function createTerrainPBR(kind: Surface, repeat: number, verticalRepeat = repeat): SurfaceMaps {
-  const key = `${kind}/${repeat}/${verticalRepeat}`;
+  const folder = isLiteDevice() ? "/materials/mobile" : "/materials";
+  const key = `${folder}/${kind}/${repeat}/${verticalRepeat}`;
   const cached = sets.get(key);
   if (cached) return cached;
   function load(channel: string) {
-    const texture = loader.load(`/materials/${kind}-${channel}.webp`);
+    const texture = surfaceTexture(`${folder}/${kind}-${channel}.webp`);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(repeat, verticalRepeat);
     texture.anisotropy = 4;

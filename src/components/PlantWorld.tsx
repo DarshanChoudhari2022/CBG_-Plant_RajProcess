@@ -378,15 +378,15 @@ export function PlantWorld({
       c: string,
       r?: number,
       op?: THREE.MeshStandardMaterialParameters
-    ) =>
-      Array.from({ length: n }, () => {
-        const m = new THREE.Mesh(
-          new THREE.SphereGeometry(r || 0.2, 8, 6),
-          mat(c, op)
-        );
-        root.add(m);
-        return m;
+    ) => {
+      const geometry = new THREE.SphereGeometry(r || 0.2, 8, 6);
+      const material = mat(c, op);
+      return Array.from({ length: n }, () => {
+        const particle = new THREE.Mesh(geometry, material);
+        root.add(particle);
+        return particle;
       });
+    };
     const BITS = (n: number, c: string, w: number, h: number, d: number) =>
       Array.from({ length: n }, () => box(w, h, d, c, 0, -5, 0, root));
     const along = (
@@ -1297,21 +1297,21 @@ export function PlantWorld({
     const cylG = new THREE.CylinderGeometry(0.18, 0.18, 1.96, 16);
     cylG.rotateX(PI / 2);
     const CAS = [-4.0, -2.0, 0, 2.0].map((x) => {
-      const g = new THREE.Group();
-      g.position.set(x, 0, 0);
-      TK.add(g);
-      const cm = mat("#f1f3f0").clone();
-      const cs: THREE.Mesh[] = [];
-      for (const y of [1.5, 1.9, 2.3, 2.7])
+      const material = mat("#f1f3f0").clone();
+      const cylinders = new THREE.InstancedMesh(cylG, material, 20);
+      const placement = new THREE.Matrix4();
+      let index = 0;
+      for (const y of [1.5, 1.9, 2.3, 2.7]) {
         for (const dx of [-0.76, -0.38, 0, 0.38, 0.76]) {
-          const c = new THREE.Mesh(cylG, cm);
-          c.position.set(dx, y, 0);
-          c.castShadow = true;
-          g.add(c);
-          cs.push(c);
+          cylinders.setMatrixAt(index++, placement.makeTranslation(dx, y, 0));
         }
-      return { g, cs };
+      }
+      cylinders.position.x = x;
+      cylinders.castShadow = true;
+      TK.add(cylinders);
+      return material;
     });
+    const gasTint = new THREE.Color(C.methane);
     const HOSE = poly([
       [18.1, 1.2, 3],
       [19.0, 1.2, 3],
@@ -1791,9 +1791,9 @@ export function PlantWorld({
       lastT = TK.position.clone();
       CAS.forEach((c, i) => {
         const f = clamp(clamp(cylF - i) - clamp(unl - i));
-        (c.cs[0].material as THREE.MeshStandardMaterial).color
+        c.color
           .set("#f1f3f0")
-          .lerp(new THREE.Color(C.methane), f * 0.55);
+          .lerp(gasTint, f * 0.55);
       });
       along(g5, SUP, tt, 0.35, arrived && unl < NC && st <= 4);
       along(g6, FILL, tt, 0.6, arrived);
@@ -1851,7 +1851,8 @@ export function PlantWorld({
 
       // Ballistic physics for FOM organic manure granules (y = y0 + vy*t - 0.5*g*t^2)
       const G_ACCEL = 9.81;
-      for (let i = 0; i < GRANULE_COUNT; i++) {
+      fomGranules.visible = fld > 0.01;
+      for (let i = 0; fomGranules.visible && i < GRANULE_COUNT; i++) {
         if (i < 60) {
           // 60 airborne ballistic granules ejected from the spinning rear beater drum
           if (!moving) {
@@ -1886,13 +1887,11 @@ export function PlantWorld({
         fieldDummy.updateMatrix();
         fomGranules.setMatrixAt(i, fieldDummy.matrix);
       }
-      fomGranules.instanceMatrix.needsUpdate = true;
+      if (fomGranules.visible) fomGranules.instanceMatrix.needsUpdate = true;
 
       // Fluid-gravity spray physics for LFOM liquid mist from 8 boom nozzles
-      for (let i = 0; i < MIST_COUNT; i++) {
-        if (!moving) {
-          fieldDummy.scale.setScalar(0);
-        } else {
+      lfomMist.visible = moving;
+      for (let i = 0; moving && i < MIST_COUNT; i++) {
           const nozzleIdx = i % nozzleZ.length;
           const dropPhase = ((Math.floor(i / nozzleZ.length) / (MIST_COUNT / nozzleZ.length)) + tt * 2.6) % 1;
           const fallT = dropPhase * 0.52;
@@ -1902,11 +1901,10 @@ export function PlantWorld({
           fieldDummy.position.set(sxPos - 3.4 + fanX, gy, 26 + nozzleZ[nozzleIdx] + fanZ);
           fieldDummy.rotation.set(0, 0, 0);
           fieldDummy.scale.setScalar(0.75 + dropPhase * 0.5);
-        }
         fieldDummy.updateMatrix();
         lfomMist.setMatrixAt(i, fieldDummy.matrix);
       }
-      lfomMist.instanceMatrix.needsUpdate = true;
+      if (moving) lfomMist.instanceMatrix.needsUpdate = true;
 
       const phase = (p - B[st]) / (B[st + 1] - B[st]);
       const travel = reducedMotion.matches ? 1 : ss(clamp(phase / 0.5));

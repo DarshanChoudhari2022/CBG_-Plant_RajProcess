@@ -193,6 +193,7 @@ export function PlantScene() {
     pSRef.current = clamp(-bounds.top / Math.max(1, bounds.height - window.innerHeight));
     let lastNow = performance.now();
     let rafId = 0;
+    let lastRenderedProgress = -1;
 
     const frame = (now: number) => {
       rafId = requestAnimationFrame(frame);
@@ -202,7 +203,10 @@ export function PlantScene() {
       const r = sec.getBoundingClientRect();
       const target = clamp(-r.top / Math.max(1, r.height - window.innerHeight));
       pSRef.current += (target - pSRef.current) * (reduce ? 1 : Math.min(1, dt * 4));
+      if (Math.abs(target - pSRef.current) < 0.000001) pSRef.current = target;
       const pS = pSRef.current;
+      if (pS === lastRenderedProgress) return;
+      lastRenderedProgress = pS;
 
       let st = B.findIndex((b, i) => i < 8 && pS < B[i + 1]);
       if (st < 0) st = 7;
@@ -487,8 +491,8 @@ export function PlantScene() {
           </aside>
           <div className="plantFrame">
             <div className="plantViewport" data-lenis-prevent={inspecting || undefined}>
-            <SceneViewport visited={visited} preload={loadWorld}
-              frameloop={visible ? "always" : "never"}
+            <SceneViewport preview="/images/scene-preview.webp" visited={visited} preload={loadWorld}
+              frameloop={visible ? "always" : "demand"}
               shadows
               dpr={[1, dprMax]}
               camera={{ position: [-27, 17, 26], fov: 40, near: 0.3, far: 700 }}

@@ -4,12 +4,13 @@ import { useSmoothScroll } from "./SmoothScrollProvider";
 import { useState } from "react";
 
 const NAV_LINKS = [
-  { label: "Feedstocks", href: "#feeds" },
-  { label: "3D Farm", href: "#farm" },
-  { label: "CBG Plant", href: "#scene" },
-  { label: "Technology", href: "#tech" },
-  { label: "Services", href: "#services" },
-  { label: "Contact", href: "#contact" },
+  { label: "Feedstocks", href: "/#feeds" },
+  { label: "3D Farm", href: "/#farm" },
+  { label: "CBG Plant", href: "/#scene" },
+  { label: "Calculators", href: "/calculators" },
+  { label: "Technology", href: "/technology" },
+  { label: "Services", href: "/services" },
+  { label: "Contact", href: "/#contact" },
 ];
 
 export function SheetHeader() {
@@ -44,11 +45,12 @@ export function SheetHeader() {
             <a
               key={item.href}
               href={item.href}
-              className={item.href === "#contact" ? "navCta" : undefined}
+              className={item.href === "/#contact" ? "navCta" : undefined}
               onClick={(e) => {
-                e.preventDefault();
                 setMenuOpen(false);
-                scrollTo(item.href, { duration: 0.75, offset: -72 });
+                if (location.pathname !== "/" || !item.href.startsWith("/#") || e.metaKey || e.ctrlKey) return;
+                e.preventDefault();
+                scrollTo(item.href.slice(1), { duration: 0.75, offset: -72 });
               }}
             >
               {item.label}

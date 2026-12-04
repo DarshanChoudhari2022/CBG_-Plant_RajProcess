@@ -52,8 +52,8 @@ export function StudioEnvironment({
         intensity={1.65}
         color="#fff4e2"
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={lite ? 512 : 1024}
+        shadow-mapSize-height={lite ? 512 : 1024}
         shadow-camera-left={-shadowBounds}
         shadow-camera-right={shadowBounds}
         shadow-camera-top={shadowBounds}

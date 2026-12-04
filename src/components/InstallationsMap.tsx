@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { toWorld } from "@/lib/mapProjection";
+import { useSceneVisibility } from "@/lib/useSceneVisibility";
 import {
-  toWorld,
   type CameraTarget,
   type Plant3DItem,
 } from "./InstallationsMap3D";
@@ -159,6 +160,8 @@ const feedTxt = (p: Plant) => [...p.f].map((c) => FEED[c]).join(" + ");
 
 export function InstallationsMap() {
   const rootRef = useRef<HTMLElement>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const { visited, visible } = useSceneVisibility(mapRef);
   const itemsRef = useRef<HTMLDivElement>(null);
 
   const [inView, setInView] = useState(false);
@@ -410,8 +413,9 @@ export function InstallationsMap() {
         </div>
 
         <div className="pmBody">
-          <div className="pmMap pmMap3d" id="pmMap">
-            <InstallationsMap3D
+          <div ref={mapRef} className="pmMap pmMap3d" id="pmMap">
+            {visited && <InstallationsMap3D
+              visible={visible}
               W={W}
               H={H}
               east={EAST}
@@ -426,7 +430,7 @@ export function InstallationsMap() {
               onHover={setHovIdx}
               cameraTarget={cameraTarget}
               zoomStepNonce={zoomStepNonce}
-            />
+            />}
 
             <div className="pm3dHint">
               Drag to orbit 3D · Scroll to zoom · Click a beacon
