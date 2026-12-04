@@ -70,7 +70,7 @@ export function RealisticIndiaMap({
       maxZoom: 15,
     });
 
-    L.tileLayer(
+    const primaryLayer = L.tileLayer(
       "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
       {
         attribution:
@@ -79,6 +79,18 @@ export function RealisticIndiaMap({
         maxZoom: 19,
       }
     ).addTo(map);
+
+    let fallbackAdded = false;
+    primaryLayer.on("tileerror", () => {
+      if (fallbackAdded) return;
+      fallbackAdded = true;
+      map.removeLayer(primaryLayer);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19,
+      }).addTo(map);
+    });
 
     map.on("click", () => {
       if (selIdxRef.current !== null) {
