@@ -2,20 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { toWorld } from "@/lib/mapProjection";
-import { useSceneVisibility } from "@/lib/useSceneVisibility";
-import {
-  type CameraTarget,
-  type Plant3DItem,
-} from "./InstallationsMap3D";
+import type { MapViewCommand, RealisticPlantItem } from "./RealisticIndiaMap";
 
-const InstallationsMap3D = dynamic(
-  () => import("./InstallationsMap3D").then((m) => m.InstallationsMap3D),
+const RealisticIndiaMap = dynamic(
+  () => import("./RealisticIndiaMap").then((m) => m.RealisticIndiaMap),
   {
     ssr: false,
-    loading: () => (
-      <div className="pm3dLoading">Loading 3D CBG Network Map…</div>
-    ),
+    loading: () => <div className="pm3dLoading">Loading India CBG Map…</div>,
   }
 );
 
@@ -150,9 +143,9 @@ const LBL: [string, number, number][] = [
   ["ANDHRA PRADESH", 78.6, 15.2],
 ];
 
-const FULL_CAM: Omit<CameraTarget, "nonce"> = {
-  pos: [0, 12.5, 13.5],
-  lookAt: [0, 0.3, 0.5],
+const DEFAULT_VIEW: Omit<MapViewCommand, "nonce"> = {
+  center: [19.4, 76.2],
+  zoom: 5.6,
 };
 const fmt = (v: number) => (Math.round(v * 10) / 10).toString();
 const sum = (a: Plant[]) => a.reduce((s, p) => s + p.t, 0);
@@ -160,17 +153,14 @@ const feedTxt = (p: Plant) => [...p.f].map((c) => FEED[c]).join(" + ");
 
 export function InstallationsMap() {
   const rootRef = useRef<HTMLElement>(null);
-  const mapRef = useRef<HTMLDivElement>(null);
-  const { visited, visible } = useSceneVisibility(mapRef);
   const itemsRef = useRef<HTMLDivElement>(null);
 
   const [inView, setInView] = useState(false);
   const [fs, setFs] = useState<"all" | "c" | "u">("all");
   const [fset, setFset] = useState<string[]>([]);
   const [selIdx, setSelIdx] = useState<number | null>(null);
-  const [hovIdx, setHovIdx] = useState<number | null>(null);
-  const [cameraTarget, setCameraTarget] = useState<CameraTarget>({
-    ...FULL_CAM,
+  const [viewCommand, setViewCommand] = useState<MapViewCommand>({
+    ...DEFAULT_VIEW,
     nonce: 0,
   });
   const [zoomStepNonce, setZoomStepNonce] = useState<{
@@ -179,14 +169,14 @@ export function InstallationsMap() {
   } | null>(null);
 
   const indexed = useMemo(
-    () => PL.map((p, i) => ({ ...p, i, xy: p.ll ? pj(p.ll[0], p.ll[1]) : null })),
+    () => PL.map((p, i) => ({ ...p, i })),
     []
   );
 
   const pinned = useMemo(
     () =>
       indexed
-        .filter((p) => p.xy !== null)
+        .filter((p) => p.ll !== null)
         .sort((a, b) => b.t - a.t),
     [indexed]
   );
@@ -208,7 +198,7 @@ export function InstallationsMap() {
   const visiblePlants = useMemo(() => indexed.filter(vis), [indexed, vis]);
   const visibleTpd = useMemo(() => sum(visiblePlants), [visiblePlants]);
 
-  const plants3D: Plant3DItem[] = useMemo(
+  const mapPlants: RealisticPlantItem[] = useMemo(
     () =>
       pinned.map((p) => ({
         i: p.i,
@@ -218,40 +208,32 @@ export function InstallationsMap() {
         s: p.s,
         loc: p.loc,
         ll: p.ll,
-        xy: p.xy,
         own: p.own,
         visible: vis(p),
       })),
     [pinned, vis]
   );
 
-  const flyTo = useCallback(
-    (pos: [number, number, number], lookAt: [number, number, number]) => {
-      setCameraTarget((prev) => ({ pos, lookAt, nonce: prev.nonce + 1 }));
-    },
-    []
-  );
+  const flyToView = useCallback((cmd: Omit<MapViewCommand, "nonce">) => {
+    setViewCommand((prev) => ({ ...cmd, nonce: prev.nonce + 1 }));
+  }, []);
 
   const flyAround = useCallback(
     (ps: typeof pinned) => {
       if (!ps.length) {
-        flyTo(FULL_CAM.pos, FULL_CAM.lookAt);
+        flyToView(DEFAULT_VIEW);
         return;
       }
-      const worlds = ps.map((p) => toWorld(p.xy!, W, H));
-      const xs = worlds.map((w) => w[0]);
-      const zs = worlds.map((w) => w[1]);
-      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-      const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
-      const span = Math.max(
-        Math.max(...xs) - Math.min(...xs),
-        Math.max(...zs) - Math.min(...zs),
-        3.2
-      );
-      const dist = Math.min(18, Math.max(6.2, span * 1.45));
-      flyTo([cx + dist * 0.15, dist * 0.85, cz + dist * 0.92], [cx, 0.5, cz]);
+      const lats = ps.map((p) => p.ll![1]);
+      const lons = ps.map((p) => p.ll![0]);
+      flyToView({
+        bounds: [
+          [Math.min(...lats), Math.min(...lons)],
+          [Math.max(...lats), Math.max(...lons)],
+        ],
+      });
     },
-    [flyTo]
+    [flyToView]
   );
 
   useEffect(() => {
@@ -275,23 +257,14 @@ export function InstallationsMap() {
     return () => io.disconnect();
   }, []);
 
-  const activePlant =
-    hovIdx !== null
-      ? indexed[hovIdx]
-      : selIdx !== null
-        ? indexed[selIdx]
-        : null;
+  const activePlant = selIdx !== null ? indexed[selIdx] : null;
 
   const selectPlant = (idx: number | null, zoom = false) => {
     setSelIdx(idx);
-    if (idx === null) {
-      setHovIdx(null);
-      return;
-    }
+    if (idx === null) return;
     const p = indexed[idx];
-    if (zoom && p.xy) {
-      const [wx, wz] = toWorld(p.xy, W, H);
-      flyTo([wx + 1.4, 5.2, wz + 5.6], [wx, 0.7, wz]);
+    if (zoom && p.ll) {
+      flyToView({ center: [p.ll[1], p.ll[0]], zoom: 8.5 });
     }
     const items = itemsRef.current;
     if (items) {
@@ -413,33 +386,19 @@ export function InstallationsMap() {
         </div>
 
         <div className="pmBody">
-          <div ref={mapRef} className="pmMap pmMap3d" id="pmMap">
-            {visited && <InstallationsMap3D
-              visible={visible}
-              W={W}
-              H={H}
-              east={EAST}
-              west={WEST}
-              cities={CITY}
-              states={LBL}
-              pj={pj}
-              plants={plants3D}
+          <div className="pmMap pmMap3d" id="pmMap">
+            <RealisticIndiaMap
+              plants={mapPlants}
               selIdx={selIdx}
-              hovIdx={hovIdx}
               onSelect={(idx) => selectPlant(idx, idx !== null)}
-              onHover={setHovIdx}
-              cameraTarget={cameraTarget}
+              viewCommand={viewCommand}
               zoomStepNonce={zoomStepNonce}
-            />}
-
-            <div className="pm3dHint">
-              Drag to orbit 3D · Scroll to zoom · Click a beacon
-            </div>
+            />
 
             <div className="pmPre" id="pmPre">
               <button
                 type="button"
-                onClick={() => flyTo(FULL_CAM.pos, FULL_CAM.lookAt)}
+                onClick={() => flyToView(DEFAULT_VIEW)}
               >
                 All plants
               </button>
@@ -494,11 +453,11 @@ export function InstallationsMap() {
               </button>
               <button
                 type="button"
-                aria-label="Reset 3D view"
-                title="Reset 3D view"
-                onClick={() => flyTo(FULL_CAM.pos, FULL_CAM.lookAt)}
+                aria-label="Reset map view"
+                title="Reset map view"
+                onClick={() => flyToView(DEFAULT_VIEW)}
               >
-                3D
+                ↺
               </button>
             </div>
 
@@ -518,13 +477,21 @@ export function InstallationsMap() {
             </div>
 
             <div
-              className={`pmTip pmTip3d${activePlant ? " on" : ""}`}
+              className={`pmTip pmTipCard${activePlant ? " on" : ""}`}
               id="pmTip"
               role="status"
               aria-live="polite"
             >
               {activePlant && (
                 <>
+                  <button
+                    type="button"
+                    className="pmTipClose"
+                    aria-label="Close plant details"
+                    onClick={() => selectPlant(null)}
+                  >
+                    &times;
+                  </button>
                   <h4>{activePlant.n}</h4>
                   {activePlant.loc && (
                     <div className="loc">{activePlant.loc}</div>
