@@ -9,7 +9,13 @@
   min-height: 0;
   background: var(--paper);
 }
-#scene .plantStage:fullscreen, #scene .plantStage[data-rotated] { --header-space: 0px; }
+#scene .plantStage:fullscreen, #scene .plantStage[data-rotated] {
+  --header-space: 0px;
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: grid !important;
+}
 #scene .plantStage[data-guide="closed"] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .plantGuide {
   display: grid;
