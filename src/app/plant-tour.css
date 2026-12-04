@@ -83,6 +83,13 @@
 .plantFrame { min-width: 0; min-height: 0; position: relative; overflow: hidden; }
 .plantViewport { position: absolute; inset: 0; overflow: hidden; }
 .plantViewport canvas { display: block; }
+.napierReturn {
+  position: absolute; left: 0; top: 0; pointer-events: none;
+  width: max-content; max-width: 145px; padding: 5px 9px;
+  border: 1px solid #b9d7a8; border-radius: 7px; background: #173927; color: white;
+  text-align: center; text-wrap: balance; font: 600 12px/1.35 var(--f-body);
+  box-shadow: 0 2px 6px #122b2540;
+}
 .plantMarker {
   visibility: hidden; position: absolute; top: 0; left: 0; width: 44px; height: 44px;
   border: 0; padding: 0; background: transparent; cursor: pointer; isolation: isolate;

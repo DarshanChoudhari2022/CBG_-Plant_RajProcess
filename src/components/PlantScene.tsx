@@ -505,6 +505,7 @@ export function PlantScene() {
                 digType={digType}
                 gasType={gasType}
                 markerRefs={markerRefs}
+                showNapierReturn={curStage === 6 || curStage === 7}
               />}
             </SceneViewport>
 

@@ -42,6 +42,7 @@ import { screwFlight } from "@/lib/screwFlight";
 import { bulkPileGeometry } from "@/lib/bulkPile";
 import { strawSurface } from "@/lib/strawSurface";
 import { BoundaryTrees } from "./r3f/BoundaryTrees";
+import { SceneLabel } from "./r3f/SceneLabel";
 
 const MUD_HOPPER_X = -28.6;
 
@@ -50,12 +51,14 @@ export function PlantWorld({
   digType,
   gasType,
   markerRefs,
+  showNapierReturn,
   inspecting,
 }: {
   pSRef: React.MutableRefObject<number>;
   digType: "cstr" | "pfr";
   gasType: "ms" | "mb";
   markerRefs: React.RefObject<Map<string, HTMLButtonElement>>;
+  showNapierReturn: boolean;
   inspecting: boolean;
 }) {
   const placeCamera = useInspectionCamera(inspecting);
@@ -1976,6 +1979,8 @@ export function PlantWorld({
         fogFar={300}
       />
       <primitive ref={rootGroupRef} object={engine.root} />
+      {showNapierReturn && <SceneLabel position={[-6, 1.2, 17]} className="napierReturn"
+        text="Napier → Back to the plant · Circular economy" />}
       <Suspense fallback={null}><BoundaryTrees /></Suspense>
       <group position={[MUD_HOPPER_X,1.82,-6]}>
         <MaterialDischarge stream={mud} width={1.1} depth={1.1} size={0.092} />

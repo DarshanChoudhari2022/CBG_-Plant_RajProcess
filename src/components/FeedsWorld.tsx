@@ -18,6 +18,17 @@ import { strawSurface } from "@/lib/strawSurface";
 import { createDischarge, MaterialDischarge } from "./r3f/MaterialDischarge";
 
 const RS = 13;
+// Distances in metres along each lane. The tractor's local +X points to the plant.
+const BED_CENTER = 2.05;
+const REAR_HINGE = 2.8;
+const PICKUP = RS - BED_CENTER;
+const DELIVERY = 6.55;
+const GRATE = DELIVERY + REAR_HINGE + 0.35;
+const TIP_ANGLE = 0.9;
+const BED_LENGTH = 1.5;
+const slideAcceleration = 9.81 * (Math.sin(TIP_ANGLE) - 0.55 * Math.cos(TIP_ANGLE));
+const dischargeTime = Math.sqrt(2 * BED_LENGTH / slideAcceleration);
+const cycleSeconds = 20;
 
 function FeedHeap({ k }: { k: string }) {
   const leaves = useMemo(() => k === "napier" ? napierClumpGeometry() : undefined, [k]);
@@ -198,7 +209,10 @@ export function FeedsWorld({
   const loadRefs = useRef<(THREE.Mesh | null)[]>([]);
   const beds = useRef<(THREE.Group | null)[]>([]);
   const dischargeFrame = useRef<THREE.Group>(null);
-  const discharge = useMemo(createDischarge, []);
+  const pickupFrame = useRef<THREE.Group>(null);
+  const streams = useMemo(() => ({ pickup: createDischarge(), discharge: createDischarge() }), []);
+  const haulState = useRef({ streams, elapsed: 0 });
+  const gates = useRef<(THREE.Group | null)[]>([]);
   const loadShape = useMemo(() => bulkPileGeometry(0.71,0.48,0.48), []);
   const bottle = useMemo(() => new THREE.LatheGeometry([
     [0,0],[0.23,0.025],[0.29,0.09],[0.32,0.19],[0.32,1.87],
@@ -263,37 +277,55 @@ export function FeedsWorld({
       b.scale.setScalar(1 - q * 0.6);
     });
 
+    // Advance on the same capped clock as the falling particles, including on slow GPUs.
+    haulState.current.elapsed += Math.min(delta, 0.08);
+    const { pickup, discharge } = haulState.current.streams;
+    pickup.emitting = false;
     discharge.emitting = false;
     stations.forEach((s, i) => {
-      const q = (((t * 0.09 + i / 6) % 1) + 1) % 1;
-      let r: number;
-      if (q < 0.45) {
-        r = lerp(10.6, 6.72, ss(q / 0.45));
-      } else if (q < 0.55) {
-        r = 6.72;
-      } else {
-        r = lerp(6.72, 10.6, ss((q - 0.55) / 0.45));
-      }
+      const time = (haulState.current.elapsed + i * cycleSeconds / stations.length) % cycleSeconds;
+      const haul = ss(clamp((time - 3) / 5));
+      const returning = ss(clamp((time - 12) / 7));
+      const r = lerp(PICKUP, DELIVERY, haul - returning);
       const tr = tractorRefs.current[i];
       if (tr) {
         tr.position.set(s.ca * r, 0, s.sa * r);
-        tr.rotation.y = -s.a;
+        tr.rotation.y = Math.PI - s.a;
       }
+      // Hold the gate shut while raising the bed. Once released, gravity
+      // accelerates the load down the bed against sliding friction.
+      const slideTime = Math.max(0, time - 9.3);
+      const slide = clamp(0.5 * slideAcceleration * slideTime ** 2 / BED_LENGTH);
+      const full = clamp((time - 0.38) / 1.7) * (1 - slide);
       const ld = loadRefs.current[i];
       if (ld) {
-        const full = 1 - ss(clamp((q - 0.47) / 0.055));
-        ld.scale.y = Math.max(0.02, full);
+        ld.position.x = 0.75 * (1 - slide);
+        ld.scale.set(1 - slide, clamp((time - 0.38) / 1.7), 1);
         ld.visible = full > 0.01;
       }
+      const tilt = TIP_ANGLE * ss(clamp((time - 8) / 1.3)) * (1 - ss(clamp(time - 10.7)));
       const bed = beds.current[i];
-      if (bed) bed.rotation.z = 0.85 * ss(clamp((q-0.45)/0.025)) * (1-ss(clamp((q-0.525)/0.025)));
-      if (q > 0.47 && q < 0.525 && dischargeFrame.current) {
-        dischargeFrame.current.rotation.y = -s.a;
-        dischargeFrame.current.position.set(s.ca*3.92,0.08,s.sa*3.92);
+      if (bed) bed.rotation.z = tilt;
+      const gate = gates.current[i];
+      if (gate) gate.rotation.z = -1.45 * ss(clamp((time - 9.05) / 0.25)) * (1 - ss(clamp(time - 10.7)));
+
+      if (time < 1.7 && pickupFrame.current) {
+        pickupFrame.current.rotation.y = Math.PI - s.a;
+        pickupFrame.current.position.set(s.ca * RS, 0.88, s.sa * RS);
+        pickup.batch = i;
+        pickup.color = s.c;
+        pickup.outlet.set(0, 1.05, 0.32);
+        pickup.velocity.set(0, 0, -0.7);
+        pickup.emitting = true;
+      }
+      if (slideTime > 0 && slideTime < dischargeTime && dischargeFrame.current) {
+        dischargeFrame.current.rotation.y = Math.PI - s.a;
+        dischargeFrame.current.position.set(s.ca * GRATE, -0.15, s.sa * GRATE);
         discharge.batch = i;
         discharge.color = s.c;
-        discharge.outlet.set(0,0.86,0);
-        discharge.velocity.set(-0.55,-0.3,0);
+        discharge.outlet.set(0.35, 1, 0);
+        const speed = slideAcceleration * slideTime;
+        discharge.velocity.set(-speed * Math.cos(tilt), -speed * Math.sin(tilt), 0);
         discharge.emitting = true;
       }
       const rg = ringRefs.current[i];
@@ -530,31 +562,41 @@ export function FeedsWorld({
       </group>
 
       {/* 6 Feedstock Stations + Shuttling Tractors */}
+      <group ref={pickupFrame}>
+        <MaterialDischarge stream={streams.pickup} width={1.44} depth={1.05} size={0.055} />
+      </group>
       <group ref={dischargeFrame}>
-        <MaterialDischarge stream={discharge} width={1.35} depth={1.15} size={0.065} />
+        <MaterialDischarge stream={streams.discharge} width={1.7} depth={1.15} size={0.065} />
       </group>
       {stations.map((s, i) => {
         const on = i === fSel;
         return (
           <group key={s.k}>
-            <group
-              position={[s.ca * RS, 0, s.sa * RS]}
-              rotation={[0, -s.a + Math.PI / 2, 0]}
-            >
-              <FeedHeap k={s.k} />
+            <group position={[s.ca * RS, 0, s.sa * RS]} rotation={[0, Math.PI - s.a, 0]}>
+              <group position={[0, 0, 3.1]}><FeedHeap k={s.k} /></group>
+              <mesh position={[0, 1.25, 1.7]} rotation={[0.43, 0, 0]} castShadow>
+                <boxGeometry args={[0.55, 0.16, 3.04]} />
+                <meshStandardMaterial color="#42545b" roughness={0.75} />
+              </mesh>
+              <mesh position={[0, 0.7, 1.35]} castShadow>
+                <boxGeometry args={[0.22, 1.4, 0.22]} />
+                <meshStandardMaterial color="#697a75" />
+              </mesh>
             </group>
 
             {/* Road */}
-            <mesh position={[s.ca*3.92,0.28,s.sa*3.92]} rotation={[0,-s.a+Math.PI/4,0]} castShadow>
-              <cylinderGeometry args={[0.85,0.46,0.48,4,1,true]} />
-              <meshStandardMaterial color="#73807e" metalness={0.64} roughness={0.46} side={THREE.DoubleSide} />
-            </mesh>
+            <group position={[s.ca * GRATE, 0.04, s.sa * GRATE]} rotation={[0,-s.a,0]}>
+              <mesh><boxGeometry args={[1.8, 0.04, 1.3]} /><meshStandardMaterial color="#1e2828" /></mesh>
+              {Array.from({ length: 9 }, (_, bar) => <mesh key={bar} position={[(bar-4)*0.2,0.03,0]}>
+                <boxGeometry args={[0.045,0.04,1.3]} /><meshStandardMaterial color="#82908b" metalness={0.6} />
+              </mesh>)}
+            </group>
             <mesh
-              position={[s.ca * 8.2, 0.015, s.sa * 8.2]}
+              position={[s.ca * 9, 0.015, s.sa * 9]}
               rotation={[-Math.PI / 2, 0, -s.a]}
               receiveShadow
             >
-              <planeGeometry args={[7.4, 1.7]} />
+              <planeGeometry args={[10.4, 1.8]} />
               <meshStandardMaterial color="#b7c6be" roughness={0.9} />
             </mesh>
 
@@ -563,7 +605,7 @@ export function FeedsWorld({
               ref={(el) => {
                 ringRefs.current[i] = el;
               }}
-              position={[s.ca * RS, 0.05, s.sa * RS]}
+              position={[s.ca * RS + s.sa * 3.1, 0.05, s.sa * RS - s.ca * 3.1]}
               rotation={[-Math.PI / 2, 0, 0]}
             >
               <ringGeometry args={[2.6, 2.9, 44]} />
@@ -578,6 +620,7 @@ export function FeedsWorld({
 
             {/* Tractor + Trailer */}
             <group
+              name={`Feed haul · ${s.n}`}
               ref={(el) => {
                 tractorRefs.current[i] = el;
               }}
@@ -598,20 +641,32 @@ export function FeedsWorld({
                 </mesh>
               ))}
               <Suspense fallback={null}><Tractor distant /></Suspense>
+              <mesh position={[-1.25,0.46,0]} castShadow>
+                <boxGeometry args={[0.9,0.12,0.14]} /><meshStandardMaterial color="#42545b" />
+              </mesh>
               <mesh position={[-2.0, 0.75, 0]} castShadow>
                 <boxGeometry args={[1.5, 0.12, 1.1]} />
                 <meshStandardMaterial color="#14302b" roughness={0.5} />
               </mesh>
-              <group position={[-2.8,0.84,0]} ref={el => { beds.current[i]=el; }}>
+              <group name="Tipping bed" position={[-REAR_HINGE,0.84,0]} ref={el => { beds.current[i]=el; }}>
+                <group position={[0,0.42,0]} ref={el => { gates.current[i]=el; }}>
+                  <mesh position={[0,-0.19,0]} castShadow>
+                    <boxGeometry args={[0.045,0.38,1.1]} /><meshStandardMaterial color="#849587" />
+                  </mesh>
+                </group>
                 <mesh position={[0.75,0,0]} castShadow>
                   <boxGeometry args={[1.54,0.08,1.14]} />
                   <meshStandardMaterial color="#697a75" metalness={0.58} roughness={0.5} />
+                </mesh>
+                <mesh position={[BED_LENGTH,0.19,0]} castShadow>
+                  <boxGeometry args={[0.045,0.38,1.1]} /><meshStandardMaterial color="#849587" />
                 </mesh>
                 {[-1,1].map(side => <mesh key={side} position={[0.75,0.19,side*0.56]} castShadow>
                   <boxGeometry args={[1.54,0.38,0.045]} />
                   <meshStandardMaterial color="#849587" metalness={0.52} roughness={0.5} />
                 </mesh>)}
               <mesh
+                name="Trailer payload"
                 ref={(el) => {
                   loadRefs.current[i] = el;
                 }}
@@ -624,7 +679,7 @@ export function FeedsWorld({
               </group>
             </group>
 
-            <SceneLabel position={[s.ca * RS, on ? 3.6 : 3.1, s.sa * RS]} className={`f3lab h3ov ${on ? "dark" : "dim"}`} text={`${s.n} · ${s.r} kg`} />
+            <SceneLabel position={[s.ca * RS + s.sa * 3.1, on ? 3.6 : 3.1, s.sa * RS - s.ca * 3.1]} className={`f3lab h3ov ${on ? "dark" : "dim"}`} text={`${s.n} · ${s.r} kg`} />
           </group>
         );
       })}
