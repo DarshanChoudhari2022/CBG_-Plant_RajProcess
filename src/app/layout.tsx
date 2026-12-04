@@ -34,7 +34,18 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+const shareTitle = "Compressed Biogas (CBG) Plants | Raj Process";
+const shareDescription =
+  "Explore the 3D CBG plant tour. Follow feedstock preparation, anaerobic digestion, gas upgrading and compression, and see how digestate becomes organic fertiliser.";
+const shareImage = {
+  url: "/images/raj-process-cbg-share.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Raj Process logo beside an aerial view of the Raj Clean Energy compressed biogas plant in Satara.",
+};
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://cbgprocess3d.vercel.app"),
   title: "CBG Plant Manufacturers in India – Turnkey EPC | Raj Process",
   description:
     "Turnkey compressed biogas (CBG) plant EPC in India: CSTR biodigestion, >98% methane purification, all regulatory approvals & O&M. Request a DPR or quote.",
@@ -50,11 +61,17 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    title: "CBG Plant Manufacturers in India – Turnkey EPC | Raj Process",
-    description:
-      "Turnkey compressed biogas (CBG) plant EPC in India: CSTR biodigestion, >98% methane purification, approvals & O&M.",
-    url: "https://www.rajprocess.com/compressed-biogas-plant",
+    title: shareTitle,
+    description: shareDescription,
+    url: "/",
     siteName: "Raj Process Equipments and Systems",
+    images: [shareImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: shareTitle,
+    description: shareDescription,
+    images: [shareImage],
   },
 };
 
