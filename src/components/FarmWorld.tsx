@@ -541,6 +541,8 @@ export function FarmWorld({
         shadowBounds={26}
         fogNear={120}
         fogFar={280}
+        dayCycle
+        dayProgressRef={pRef}
       />
 
       {/* Surrounding Ground + Road */}
