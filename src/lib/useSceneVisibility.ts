@@ -1,44 +1,61 @@
 import { useEffect, useState, type RefObject } from "react";
 
-/**
- * Pre-warms models shortly before their section enters view,
- * while pausing offscreen WebGL rendering when outside the viewport.
- */
-export function useSceneVisibility(ref: RefObject<HTMLElement | null>) {
+export function useSceneVisibility(ref: RefObject<HTMLElement | null>, warmDistance = 0) {
   const [visible, setVisible] = useState(false);
   const [visited, setVisited] = useState(false);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    // Start decoding while the visitor reads the section introduction.
-    const prewarmObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
+    const section = ref.current;
+    if (!section) return;
+    let intersecting = false;
+    let nearby = false;
+    let entered = false;
+    let timer: number | undefined;
+    function update() {
+      const active = intersecting && !document.hidden;
+      setVisible(active);
+      if (document.hidden || !(intersecting || nearby)) {
+        clearTimeout(timer);
+        timer = undefined;
+      } else if (!entered && timer === undefined) {
+        // Warm the first frame on approach. Continuous animation starts on entry.
+        timer = window.setTimeout(() => {
+          entered = true;
           setVisited(true);
-          prewarmObserver.disconnect();
-        }
-      },
-      { rootMargin: "850px 0px" }
-    );
-    prewarmObserver.observe(el);
-
-    // Toggle active frameloop only while near/inside the viewport
-    const visObserver = new IntersectionObserver(
-      ([entry]) => {
-        setVisible(entry.isIntersecting);
-        if (entry.isIntersecting) setVisited(true);
-      },
-      { rootMargin: "0px" }
-    );
-    visObserver.observe(el);
-
+          prefetch?.disconnect();
+        }, 200);
+      }
+    }
+    const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(([entry]) => {
+      intersecting = entry.isIntersecting;
+      update();
+    }) : null;
+    const prefetch = observer && warmDistance > 0 ? new IntersectionObserver(([entry]) => {
+      nearby = entry.isIntersecting;
+      update();
+    }, { rootMargin: warmDistance + "px 0px" }) : null;
+    prefetch?.observe(section);
+    function measure() {
+      const rect = section!.getBoundingClientRect();
+      intersecting = rect.bottom > 0 && rect.top < window.innerHeight;
+      nearby = rect.bottom > -warmDistance && rect.top < window.innerHeight + warmDistance;
+      update();
+    }
+    if (observer) observer.observe(section);
+    else {
+      measure();
+      window.addEventListener("scroll", measure, { passive: true });
+      window.addEventListener("resize", measure);
+    }
+    document.addEventListener("visibilitychange", update);
     return () => {
-      prewarmObserver.disconnect();
-      visObserver.disconnect();
+      observer?.disconnect();
+      prefetch?.disconnect();
+      clearTimeout(timer);
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+      document.removeEventListener("visibilitychange", update);
     };
-  }, [ref]);
-
+  }, [ref, warmDistance]);
   return { visible, visited };
 }

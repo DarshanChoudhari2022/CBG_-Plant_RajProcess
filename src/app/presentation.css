@@ -100,11 +100,21 @@ body:has(.assemblyDialog[open]) { overflow: hidden; }
 .assemblyShell header h2 { font-size: 24px; }
 .assemblyShell header button { background: #fff; border: 1px solid var(--line); padding: 7px 12px; border-radius: 6px; }
 .assemblyStage { height: min(52dvh,440px); background: #e6e9e6; }
+.tractorStill { width:100%; height:100%; object-fit:contain; }
 .assemblyControls label { display: inline-flex; align-items: center; gap: 8px; }
 .assemblyControls input { width: 100px; accent-color: var(--raj-blue); }
 .assemblyControls span { color: var(--muted); font-size: 13px; }
 @media (prefers-reduced-motion:no-preference) {
   @supports (animation-timeline:view()) {
+    .hero { view-timeline-name: --hero-scroll; }
+    .hero .l1, .hero .l2, .hero .plantPortrait {
+      animation: heroTravel linear both;
+      animation-timeline: --hero-scroll;
+      animation-range: exit 0% exit 100%;
+    }
+    .hero .l1 { --hero-travel: -16px 0; }
+    .hero .l2 { --hero-travel: 16px 0; }
+    .hero .plantPortrait { --hero-travel: 0 28px; }
     :is(.partHead,.secHead,.feedsHead) { animation: headingReveal linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
     @keyframes headingReveal { from { opacity: .55; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   }
@@ -145,3 +155,34 @@ body:has(.assemblyDialog[open]) { overflow: hidden; }
 .resourcePage [id], #feeds { scroll-margin-top: 70px; }
 
 .scenePreview { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
+@keyframes heroTravel {
+  from { translate: 0 0; }
+  to { translate: var(--hero-travel); }
+}
+
+/* Reserve the space below the walkthrough without laying out every card at startup.
+   After a section renders, 'auto' keeps its measured size when it goes off screen. */
+@media screen {
+  #scene ~ section.block {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto var(--section-height, 1050px);
+  }
+  #plants { --section-height: 920px; }
+  #haritvam { --section-height: 1240px; }
+  #planner, #services { --section-height: 510px; }
+  #land { --section-height: 620px; }
+}
+@media screen and (max-width: 860px) {
+  #plants { --section-height: 1320px; }
+  #tech, #haritvam { --section-height: 1900px; }
+  #planner { --section-height: 800px; }
+  #land { --section-height: 1080px; }
+  #services { --section-height: 910px; }
+}
+@media screen and (max-width: 560px) {
+  #tech, #haritvam { --section-height: 3480px; }
+  #plants { --section-height: 1390px; }
+  #planner { --section-height: 860px; }
+  #land { --section-height: 1270px; }
+  #services { --section-height: 1080px; }
+}

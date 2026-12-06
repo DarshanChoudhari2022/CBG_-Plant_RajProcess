@@ -27,7 +27,7 @@ export function ContactCta() {
       <div className="wrap">
         <div className="ctaLogo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img alt="Raj Process" src="/images/logo-dark.png" />
+          <img alt="Raj Process" src="/images/logo-dark.png" loading="lazy" decoding="async" />
         </div>
         <h2>
           Bring us your <span>feedstock.</span>

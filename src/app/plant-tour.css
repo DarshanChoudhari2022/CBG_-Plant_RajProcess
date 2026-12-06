@@ -1,94 +1,76 @@
-/* The guide and renderer each own a pane, including in full screen. */
+/* Full-bleed plant and floating process sheet from the supplied walkthrough. */
 #scene .plantStage {
   --header-space: 64px;
-  --guide-width: clamp(285px, 25vw, 365px);
-  top: var(--header-space);
-  display: grid;
-  grid-template: minmax(0, 1fr) / var(--guide-width) minmax(0, 1fr);
-  height: calc(100dvh - var(--header-space));
-  min-height: 0;
-  background: var(--paper);
+  top: var(--header-space); height: calc(100dvh - var(--header-space)); min-height: 0;
+  display: block; background: #e1e8df;
 }
 #scene .plantStage:fullscreen, #scene .plantStage[data-rotated] {
-  --header-space: 0px;
-  width: 100vw;
-  height: 100dvh;
-  max-height: 100dvh;
-  display: grid !important;
+  --header-space: 0px; width:100vw; height:100dvh; max-height:100dvh; display:block !important;
 }
-#scene .plantStage[data-guide="closed"] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.plantFrame, .plantViewport { position:absolute; inset:0; overflow:hidden; }
+.plantViewport canvas { display:block; }
+.plantViewport { contain:layout paint; }
 .plantGuide {
-  display: grid;
-  grid-template-rows: auto minmax(0,1fr) auto;
-  min-height: 0;
-  background: #fafaf7;
-  border-right: 1px solid #b4bfc5;
-  color: var(--ink);
+  position:absolute; z-index:5; bottom:20px; left:max(20px,env(safe-area-inset-left));
+  width:min(430px,36vw); max-height:calc(100% - 110px); display:flex; flex-direction:column;
+  background:#152722f5; color:#e8eee9; border:1px solid #b6c8be; border-radius:14px;
+  box-shadow:0 10px 30px #10251e30; overflow:hidden;
 }
-.plantGuide[hidden], .plantMarker[hidden], .plantToolMenu[hidden] { display: none; }
-.plantGuideHead {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 4px 10px;
-  padding: 15px 22px 18px;
-  background: #112c48;
-  color: white;
+.plantGuide[hidden], .plantMarker[hidden], .plantToolMenu[hidden] { display:none; }
+.plantGuideBody { padding:18px 22px 0; overflow-y:auto; min-height:0; }
+.plantGuide .panels { display:block; }
+.plantGuide .panel:not(.on) { display:none; }
+.plantGuide .panel.on { position:static; display:block; opacity:1; transform:none; }
+.plantGuide .panel.on h2 { color:#edf4ee; line-height:1.02; font-size:clamp(24px,2.2vw,34px); margin:10px 0; }
+.plantGuide .panel p, .plantGuide .plantIntro p { color:#c4d2cb; font-size:15px; line-height:1.48; margin:0; }
+.plantGuide .panel b, .plantGuide .step, .plantGuide .chips { color:#e8eee9; }
+.plantGuide .step em { background:#daebe3; color:#173029; }
+.plantGuide .chips span { padding:4px 8px; background:#1c342e; color:#e8eee9; border-color:#496056; }
+.plantGuide .readout .v { color:#68c7eb; }
+.plantGuide .readout .k, .plantGuide .step { color:#adc2b7; }
+.plantSelection { padding:4px 27px 12px 0; border-bottom:1px solid #4b6257; }
+.plantSelection h3,.plantIntro h3 { margin:0 0 5px; }
+.plantSelection p,.plantIndex p { color:#c4d2cb; margin:5px 0 8px; }
+.guideClose { position:absolute; right:10px; top:8px; z-index:1; }
+.plantIndex { margin-top:12px; border-top:1px solid #4b6257; }
+.plantIndex summary { cursor:pointer; padding:9px 0; font-weight:bold; font-size:13px; }
+.plantIndex ol { list-style:none; margin:0; padding:0; }
+.plantIndex button,.returnStep,.guideClose { color:inherit; background:#20392f; border:1px solid #526a5e; border-radius:5px; padding:5px 9px; cursor:pointer; }
+.plantIndex button { width:100%; text-align:left; margin:2px 0; }
+.plantIndex button span { margin-right:8px; }
+.plantRail { display:flex; gap:3px; padding:9px 16px 12px; }
+.plantRail button { flex:1; min-width:0; background:none; border:0; border-top:3px solid #50655b;
+  padding:5px 0; color:#c3d2ca; font:600 clamp(8px,.68vw,11px) var(--f-body); text-transform:uppercase; cursor:pointer; }
+.plantRail button[data-done="true"] { border-color:#59c5eb; }
+.plantRail button[aria-current] { color:white; }
+.plantNav { display:none; }
+.showPlantGuide { z-index:5; background:#173029; color:white; border:0; border-radius:6px; padding:10px; cursor:pointer; }
+.plantChoices { position:absolute; z-index:4; top:12px; left:50%; transform:translateX(-50%); display:grid; justify-items:center; gap:4px; }
+.plantChoices div { display:flex; align-items:center; gap:3px; border:1px solid #adbaae; background:#f8fbf6f5; border-radius:999px; padding:3px; white-space:nowrap; }
+.plantChoices span, .plantSheet { font:600 11px/1.4 var(--f-body); letter-spacing:.06em; text-transform:uppercase; color:#456154; }
+.plantChoices span { padding:0 6px; }
+.plantChoices button { border:0; padding:7px 10px; background:none; color:#25392e; border-radius:999px; font:700 13px var(--f-body); cursor:pointer; }
+.plantChoices button[aria-pressed="true"] { background:#497629; color:white; }
+.plantChoices label { display:none; }
+.plantSheet { position:absolute; right:12px; top:12px; background:#f8fbf3ec; text-align:right; padding:5px 8px; border-radius:6px; }
+.plantViewport .sceneLoading { top:auto; bottom:16px; left:auto; right:14px; translate:none; }
+.plantCallout {
+  position:absolute; top:0; left:0; width:max-content; pointer-events:none;
+  padding:4px 8px; border-radius:7px; border:1px solid #62786b; background:#f6faf3f2;
+  color:#1d3629; font:700 11px/1.25 var(--f-body); text-transform:uppercase;
 }
-.plantGuideHead label, .plantField {
-  font: 600 12px/1.35 var(--f-body);
-  letter-spacing: .035em;
-}
-.plantGuideHead label { color: #c7dded; }
-.guideClose, .returnStep, .showPlantGuide, .plantNav button { cursor: pointer; font: 600 14px var(--f-body); }
-.guideClose {
-  width: 36px; height: 34px; border: 1px solid #7b94a9; border-radius: 6px;
-  color: white; background: transparent; font-size: 21px; line-height: 1;
-}
-.plantGuide select {
-  width: 100%; min-width: 0; min-height: 42px; padding: 6px 9px;
-  border-radius: 6px; cursor: pointer; font: 600 15px var(--f-body);
-}
-.plantGuideHead select { grid-column: 1 / -1; background: #203f5d; border: 1px solid #607e98; color: white; }
-.plantGuide select option { background: white; color: #182a36; }
-.plantProgress { display: flex; gap: 4px; grid-column: 1 / -1; margin-top: 9px; }
-.plantProgress i { height: 3px; flex: 1; border-radius: 2px; background: #496077; }
-.plantProgress i[data-done="true"] { background: #9dd6ff; }
-.plantGuideBody { min-height: 0; overflow-y: auto; padding: clamp(18px, 3vh, 36px) 22px; }
-.plantIntro h2 { margin: 14px 0 9px; font: 700 clamp(24px, 2.1vw, 34px)/1.08 var(--f-display); letter-spacing: -.035em; text-wrap: balance; }
-.plantIntro p, .plantDetails .panel p { font: 400 16px/1.5 var(--f-body); color: #394b52; margin: 0; }
-.plantField { display: grid; gap: 5px; margin-top: 17px; color: #405565; }
-.plantField select { background: #fff; color: var(--raj-blue); border: 1px solid #aebfc9; }
-.plantIndex, .plantDetails { margin-top: 12px; border-top: 1px solid var(--line); }
-.plantDetails { border-bottom: 1px solid var(--line); }
-.plantIndex + .plantDetails { margin-top: 0; }
-.plantIndex summary, .plantDetails summary {
-  cursor: pointer; min-height: 44px; display: flex; align-items: center;
-  justify-content: space-between; gap: 8px; color: var(--raj-blue); font-weight: 700;
-}
-:is(.plantIndex, .plantDetails) summary::-webkit-details-marker { display: none; }
-:is(.plantIndex, .plantDetails) summary::after { content: "+"; font: 500 21px var(--f-body); }
-:is(.plantIndex, .plantDetails)[open] summary::after { content: "−"; }
-.plantIndex ol { list-style: none; margin: 0 0 9px; padding: 0; }
-.plantIndex button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 4px; text-align: left; background: none; border: 0; border-radius: 4px; color: #263944; font: 600 14px var(--f-body); cursor: pointer; }
-.plantIndex button span { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; background: #143e60; color: white; font: 700 11px var(--f-body); }
-.plantIndex button:is(:hover,[aria-pressed="true"]) { background: var(--raj-tint); color: var(--raj-blue); }
-.plantDetails .panels { padding: 18px 0; }
-.plantDetails .panel:not(.on) { display: none; }
-.plantEquipmentTitle { margin: 5px 0; font-size: 14px; color: var(--muted); }
-.returnStep { padding: 8px 0; background: none; border: 0; color: var(--raj-blue); }
-.plantNav {
-  display: grid; align-items: center; grid-template-columns: 1fr auto 1fr; gap: 10px;
-  padding: 14px 20px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
-}
-.plantNav span { color: var(--muted); font: 600 12px var(--f-body); font-variant-numeric: tabular-nums; }
-.plantNav button, .showPlantGuide { min-height: 44px; border: 1px solid #9dacb7; border-radius: 7px; padding: 6px 10px; background: #fff; color: var(--raj-blue); }
-.plantNav button:last-child, .showPlantGuide { background: var(--raj-blue); color: #fff; border-color: var(--raj-blue); }
-.plantNav button:disabled { opacity: .42; cursor: default; }
-.plantNav button:enabled:hover, .showPlantGuide:hover { background: var(--raj-hover); color: white; }
-.plantFrame { min-width: 0; min-height: 0; position: relative; overflow: hidden; }
-.plantViewport { position: absolute; inset: 0; overflow: hidden; }
-.plantViewport canvas { display: block; }
+.originalOverview { position:absolute; inset:0; display:grid; place-items:center; container-type:size; background:#e5ecda; }
+.overviewPlate { position:relative; width:min(100cqw,159.06cqh); }
+.overviewPlate img { width:100%; height:auto; display:block; }
+.overviewPin { position:absolute; transform:translate(-50%,-50%); padding:0; width:22px; height:22px; border:2px solid white; border-radius:50%; background:#075a8e; color:white; font:700 14px var(--f-body); cursor:pointer; }
+.overviewPin:focus-visible,.overviewPin:hover { background:var(--raj-blue); outline:2px solid white; }
+.plantViewport .scenePreview { object-fit: contain; background: #e7eddf; }
+.installationAtlas { display: block; width: 100%; height: 100% !important; background: #deedf2; }
+.installationAtlas [role="button"], .mapViewSwitch { cursor: pointer; }
+.pmMap:has(.installationAtlas) { touch-action:pan-y; cursor:default; }
+.pmMap:has(.pmTipCard.on) .mapViewSwitch { top:auto; bottom:62px; }
+.mapViewSwitch { position: absolute; top: 12px; left: 12px; z-index: 601; padding: 8px 12px; min-height: 42px; border: 1px solid var(--line); border-radius: 7px; color: var(--raj-blue); background: white; font: 700 14px var(--f-body); }
+@media (max-width: 860px) { .installationAtlas { height: 340px !important; } }
 .napierReturn {
   position: absolute; left: 0; top: 0; pointer-events: none;
   width: max-content; max-width: 145px; padding: 5px 9px;
@@ -111,7 +93,7 @@
 .plantStage :focus-visible { outline: 3px solid #409be0; outline-offset: 2px; }
 .inspectionActions { display: contents; }
 #scene .inspectionTools { top: 12px; left: 12px; }
-#scene .inspectionRow { position: relative; flex-wrap: nowrap; gap: 2px; padding: 3px; background: #142d42f5; }
+#scene .inspectionRow { position: relative; flex-wrap: nowrap; gap: 2px; padding: 3px; background: #142d42; backdrop-filter:none; -webkit-backdrop-filter:none; }
 #scene .inspectionTools button { min-height: 38px; font-size: 13px; }
 .plantToolMenu {
   position: absolute; z-index: 1; top: calc(100% + 5px); left: 0;
@@ -129,30 +111,36 @@
 .showPlantGuide { position: absolute; left: 12px; bottom: 12px; }
 body.inPlant .tour, body.inPlant .rotateHint { display: none; }
 body.inPlant .wa { bottom: 61px; right: 14px; }
-@media (max-width: 860px) and (orientation: portrait) {
-  #scene .plantStage { --header-space: 56px; grid-template: minmax(0,1fr) auto / minmax(0,1fr); }
-  .plantFrame { grid-row: 1; }
-  .plantGuide { grid-row: 2; max-height: min(49dvh, 450px); border-top: 1px solid #a9b7ba; border-right: 0; }
-  .plantGuideHead { padding: 6px 14px; grid-template-columns: minmax(0,1fr) auto; }
-  .plantGuideHead label { position: absolute; clip-path: inset(50%); }
-  .plantGuideHead select { grid-column: 1; grid-row: 1; min-height: 36px; }
-  .guideClose { grid-column: 2; grid-row: 1; }
-  .plantProgress { margin-top: 1px; }
-  .plantGuideBody { padding: 10px 15px; }
-  .plantIntro h2 { margin: 6px 0; font-size: 22px; }
-  .plantIntro p { font-size: 14px; line-height: 1.4; }
-  .plantField, .plantDetails { margin-top: 8px; }
-  .plantNav { padding: 6px 14px max(6px, env(safe-area-inset-bottom)); }
-  body.inPlant .wa { top: 69px; right: 10px; bottom: auto; }
+@media (min-width:861px) {
+  #scene .plantFrame .gob { top:60px; right:12px; bottom:auto; }
 }
-@media (orientation: landscape) and (max-height: 550px) {
-  #scene .plantStage { --header-space: 54px; --guide-width: min(34vw, 300px); }
-  .plantGuideHead, .plantGuideBody, .plantNav { padding: 7px 12px; }
-  .plantIntro h2 { font-size: 22px; }
+@media (max-width:860px) {
+  .wideCallout { display:none; }
+  #scene .plantStage { --header-space:54px; }
+  .plantChoices { top:auto; bottom:6px; width:min(96%,420px); display:flex; }
+  .plantChoices div { display:none; }
+  .plantChoices label { display:grid; flex:1; min-width:0; font:600 11px var(--f-body); color:#314d40; padding:3px 5px; background:#f5f8f2f5; border-radius:5px; }
+  .plantChoices select { min-width:0; width:100%; min-height:33px; color:#183d26; font:600 13px var(--f-body); border:0; background:transparent; }
+  .plantSheet { max-width:39%; font-size:9px; }
+  #scene .plantFrame .gob { top:55px; right:8px; bottom:auto; }
+  .plantGuideBody { padding:10px 14px 0; }
+  .plantGuide .panel.on h2 { font-size:22px; margin:5px 0; }
+  .plantRail { display:none; }
+  .plantNav { padding:6px 12px; display:flex; align-items:center; gap:6px; }
+  .plantNav button,.plantNav select { min-height:40px; min-width:0; border:1px solid #547567; border-radius:5px; padding:4px 6px; background:#203c31; color:white; font:600 13px var(--f-body); }
+  .plantNav select { flex:1; }
 }
-#scene .plantStage[data-rotated] { grid-template: minmax(0, 1fr) / minmax(220px, 30%) minmax(0, 1fr); min-height: 0; max-height: none; }
-#scene .plantStage[data-rotated] .plantGuide, #scene .plantStage[data-rotated] .plantFrame { grid-row: 1; max-height: none; }
-#scene .plantStage[data-rotated][data-guide="closed"] { grid-template-columns: minmax(0,1fr); }
+@media (max-width:860px) and (orientation:portrait) {
+  #scene .plantStage, #scene .plantStage:fullscreen { display:flex !important; flex-direction:column; }
+  .plantFrame { position:relative; flex:1; min-height:0; order:-1; }
+  .plantGuide { position:relative; inset:auto; width:auto; max-height:43%; border-radius:0; flex:none; }
+  #scene .plantStage[data-guide="closed"] .plantFrame { flex-basis:100%; }
+  .showPlantGuide { bottom:64px; }
+}
+@media (max-width:860px) and (orientation:landscape) {
+  .plantGuide { max-height:78%; width:36%; bottom:6px; left:6px; }
+  .plantChoices { left:auto; right:8px; transform:none; width:53%; }
+}
 
 .feedCanvas { position: absolute; inset: 0; }
 .phoneFeed, .phoneFarmStep { display: none; }
@@ -191,7 +179,7 @@ body.inPlant .wa { bottom: 61px; right: 14px; }
     --farm-top: 54px; top: var(--farm-top); height: calc(100dvh - var(--farm-top)); min-height: 0;
     display: grid; grid-template: "tools" auto "world" minmax(0,1fr) "guide" auto / minmax(0,1fr);
   }
-  #farm .stage:fullscreen, #feeds .feedsStage:fullscreen, #scene .plantStage:fullscreen { display: grid !important; }
+  #farm .stage:fullscreen, #feeds .feedsStage:fullscreen { display: grid !important; }
   #farm .stage:fullscreen, #farm .stage[data-rotated] { --farm-top: 0px; }
   #farm .stage .canvasWrap { grid-area: world; position: relative !important; inset: auto !important; overflow: hidden; }
   #farm .stage .copy {

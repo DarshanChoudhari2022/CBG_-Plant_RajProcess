@@ -152,6 +152,7 @@ const sum = (a: Plant[]) => a.reduce((s, p) => s + p.t, 0);
 const feedTxt = (p: Plant) => [...p.f].map((c) => FEED[c]).join(" + ");
 
 export function InstallationsMap() {
+  const [streetMap, setStreetMap] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const itemsRef = useRef<HTMLDivElement>(null);
 
@@ -387,15 +388,37 @@ export function InstallationsMap() {
 
         <div className="pmBody">
           <div className="pmMap pmMap3d" id="pmMap">
-            <RealisticIndiaMap
+            {streetMap ? <RealisticIndiaMap
               plants={mapPlants}
               selIdx={selIdx}
               onSelect={(idx) => selectPlant(idx, idx !== null)}
               viewCommand={viewCommand}
               zoomStepNonce={zoomStepNonce}
-            />
+            /> : <svg className="installationAtlas" viewBox={`0 0 ${W} ${H}`} aria-label="Plant locations in central and western India">
+              <path d={LAND} fill="#e5ecdf" stroke="#98b4a6" strokeWidth="2" />
+              {LBL.map(([name, lon, lat]) => {
+                const [x, y] = pj(lon, lat);
+                return <text key={name} x={x} y={y} textAnchor="middle" fill="#51685c" fontSize="21">{name}</text>;
+              })}
+              {CITY.map(([name, lon, lat]) => {
+                const [x, y] = pj(lon, lat);
+                return <g key={name} transform={`translate(${x} ${y})`}><circle r="4" fill="#46584e" /><text x="7" y="-5" fontSize="19">{name}</text></g>;
+              })}
+              {mapPlants.filter(p => p.visible && p.ll).map(p => {
+                const [x, y] = pj(...p.ll!);
+                return <g key={p.i} role="button" tabIndex={0} aria-label={p.n} aria-pressed={selIdx === p.i}
+                  transform={`translate(${x} ${y})`} onClick={() => selectPlant(p.i)}
+                  onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectPlant(p.i); } }}>
+                  <title>{p.n}</title><circle r="16" fill="transparent" />
+                  <circle r={selIdx === p.i ? 12 : 8} fill={p.s === "c" ? "#0878b8" : "#fff"}
+                    stroke={p.s === "c" ? "#fff" : "#ca6216"} strokeWidth="3" />
+                  {p.own && <circle r="14" fill="none" stroke="#004096" strokeDasharray="4 3" />}
+                </g>;
+              })}
+            </svg>}
+            <button className="mapViewSwitch" type="button" onClick={() => setStreetMap(!streetMap)}>{streetMap ? "Plant locations" : "Open street map"}</button>
 
-            <div className="pmPre" id="pmPre">
+            {streetMap && <><div className="pmPre" id="pmPre">
               <button
                 type="button"
                 onClick={() => flyToView(DEFAULT_VIEW)}
@@ -461,6 +484,7 @@ export function InstallationsMap() {
               </button>
             </div>
 
+            </>}
             <div className="pmLegend" aria-hidden="true">
               <span>
                 <i className="c" />

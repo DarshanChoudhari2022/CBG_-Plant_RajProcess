@@ -67,7 +67,7 @@ function getPackArtwork(name: string, size: string, form: string) {
   };
 }
 
-function CanSvg({ src, id }: { src: string; id: string }) {
+function CanSvg({ src, id }: { src?: string; id: string }) {
   return (
     <svg
       viewBox="0 0 200 240"
@@ -140,7 +140,7 @@ function CanSvg({ src, id }: { src: string; id: string }) {
   );
 }
 
-function BottleSvg({ src, id }: { src: string; id: string }) {
+function BottleSvg({ src, id }: { src?: string; id: string }) {
   return (
     <svg
       viewBox="0 0 200 240"
@@ -199,6 +199,7 @@ function BottleSvg({ src, id }: { src: string; id: string }) {
 
 export function HaritvamSection() {
   const gridRef = useRef<HTMLDivElement>(null);
+  const [loadLabels, setLoadLabels] = useState(false);
   const [forms, setForms] = useState<Record<number, string>>({
     0: "Powder",
     1: "Powder",
@@ -216,7 +217,19 @@ export function HaritvamSection() {
 
   useEffect(() => {
     const grid = gridRef.current;
-    if (!grid || !("IntersectionObserver" in window)) return;
+    if (!grid) return;
+    if (!("IntersectionObserver" in window)) {
+      const frame = requestAnimationFrame(() => setLoadLabels(true));
+      grid.querySelectorAll(".hvCard").forEach(card => card.classList.add("in"));
+      return () => cancelAnimationFrame(frame);
+    }
+    const labels = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setLoadLabels(true);
+        labels.disconnect();
+      }
+    }, { rootMargin: "450px 0px" });
+    labels.observe(grid);
     const cards = Array.from(grid.querySelectorAll(".hvCard"));
     const io = new IntersectionObserver(
       (entries) => {
@@ -230,7 +243,7 @@ export function HaritvamSection() {
       { threshold: 0.2 }
     );
     cards.forEach((c) => io.observe(c));
-    return () => io.disconnect();
+    return () => { labels.disconnect(); io.disconnect(); };
   }, []);
 
   const waUrl = (item: string) =>
@@ -249,6 +262,7 @@ export function HaritvamSection() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             className="hvLogo"
+            loading="lazy"
             src="/images/haritvam-logo.webp"
             alt="Haritvam — हरित्वम्"
             width={1024}
@@ -320,9 +334,9 @@ export function HaritvamSection() {
                   >
                     <div className="face fr">
                       {art.type === "can" ? (
-                        <CanSvg src={art.f} id={`cf${i}`} />
+                        <CanSvg src={loadLabels ? art.f : undefined} id={`cf${i}`} />
                       ) : art.type === "bottle" ? (
-                        <BottleSvg src={art.f} id={`bf${i}`} />
+                        <BottleSvg src={loadLabels ? art.f : undefined} id={`bf${i}`} />
                       ) : (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img loading="lazy" decoding="async" src={art.f} alt={`${label} pack, front`} />
@@ -330,9 +344,9 @@ export function HaritvamSection() {
                     </div>
                     <div className="face bk">
                       {art.type === "can" ? (
-                        <CanSvg src={art.b} id={`cb${i}`} />
+                        <CanSvg src={loadLabels ? art.b : undefined} id={`cb${i}`} />
                       ) : art.type === "bottle" ? (
-                        <BottleSvg src={art.b} id={`bb${i}`} />
+                        <BottleSvg src={loadLabels ? art.b : undefined} id={`bb${i}`} />
                       ) : (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img loading="lazy" decoding="async" src={art.b} alt={`${label} pack, back`} />

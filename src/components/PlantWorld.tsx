@@ -4,11 +4,12 @@ import { useInspectionCamera } from "./r3f/useInspectionCamera";
 import { makeTireTreads } from "@/lib/threeKit";
 
 import { Suspense, useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import {
   brandTex,
   clamp,
+  isLiteDevice,
   lerp,
   readColors,
   ss,
@@ -20,6 +21,7 @@ import {
   stepVehiclePhysics,
 } from "@/lib/vehiclePhysics";
 import {
+  batchRigidFittings,
   addBoltedManway,
   getBrushedSteelMaterial,
   addCagedLadder,
@@ -41,31 +43,62 @@ import { createDischarge, MaterialDischarge } from "./r3f/MaterialDischarge";
 import { screwFlight } from "@/lib/screwFlight";
 import { bulkPileGeometry } from "@/lib/bulkPile";
 import { strawSurface } from "@/lib/strawSurface";
+import { napierClumpGeometry } from "@/lib/napierClump";
 import { BoundaryTrees } from "./r3f/BoundaryTrees";
 import { SceneLabel } from "./r3f/SceneLabel";
 
 const MUD_HOPPER_X = -28.6;
+const overviewLabels: [string, [number, number, number]][] = [
+  ["Feed lines", [-29, 4.5, 0]], ["Digester", [-10, 12, 0]], ["Upgrading", [8, 12.5, 0]],
+  ["Control room", [19.2, 5.6, -4.6]], ["Compression", [20, 3.5, 3]],
+  ["Raj refueling station", [50, 6.2, 7.4]], ["Manure", [-1, 5, 13]], ["Field", [0, 2.5, 26]],
+];
+
+// Attach optional vehicle detail after the plant itself can draw its first frame.
+type VehicleSlot = { parent: THREE.Group; vehicle?: ReturnType<typeof makeVehicle>; scale: number };
+function PlantTractors({ slots }: { slots: VehicleSlot[] }) {
+  const source = useTractorModel(true);
+  useEffect(() => {
+    for (const slot of slots) {
+      slot.vehicle = makeVehicle(source, slot.scale);
+      slot.parent.add(slot.vehicle.model);
+    }
+    return () => {
+      for (const slot of slots) {
+        slot.vehicle?.model.removeFromParent();
+        slot.vehicle = undefined;
+      }
+    };
+  }, [source, slots]);
+  return null;
+}
 
 export function PlantWorld({
   pSRef,
   digType,
   gasType,
   markerRefs,
-  showNapierReturn,
+  stage,
   inspecting,
 }: {
   pSRef: React.MutableRefObject<number>;
   digType: "cstr" | "pfr";
   gasType: "ms" | "mb";
   markerRefs: React.RefObject<Map<string, HTMLButtonElement>>;
-  showNapierReturn: boolean;
+  stage: number;
   inspecting: boolean;
 }) {
   const placeCamera = useInspectionCamera(inspecting);
   const rootGroupRef = useRef<THREE.Group>(null);
   const digRef = useRef(digType);
   const gasRef = useRef(gasType);
-  const tractorSource = useTractorModel();
+  const { camera, size } = useThree();
+  useEffect(() => {
+    const lens = camera as THREE.PerspectiveCamera;
+    if (size.width > 860) lens.setViewOffset(size.width, size.height, -0.15 * size.width, 0, size.width, size.height);
+    else lens.clearViewOffset();
+    lens.updateProjectionMatrix();
+  }, [camera, size.width, size.height]);
   const mud = useMemo(createDischarge, []);
 
   useEffect(() => {
@@ -77,6 +110,7 @@ export function PlantWorld({
   }, [gasType]);
 
   const engine = useMemo(() => {
+    const lite = isLiteDevice();
     const C = readColors();
     const PI = Math.PI;
     const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -149,7 +183,7 @@ export function PlantWorld({
             rt,
             rb,
             h,
-            Math.max(seg || 40, Math.max(rt, rb) > 0.5 ? 40 : 14)
+            Math.max(seg ?? (lite ? 16 : 40), Math.max(rt, rb) > 0.5 ? (lite ? 24 : 40) : 14)
           ),
           mat(c, op || undefined)
         )
@@ -198,7 +232,7 @@ export function PlantWorld({
     ) => {
       const m = sh(
         new THREE.Mesh(
-          new THREE.TubeGeometry(cv, n || 120, r, 10, false),
+          new THREE.TubeGeometry(cv, n || (lite ? 72 : 120), r, lite ? 8 : 10, false),
           mat(c, op)
         )
       );
@@ -376,36 +410,50 @@ export function PlantWorld({
       box(0.8, 0.12, 0.25, "#7d8486", x + 0.3, 5, -9.6, root);
     }
 
-    const DUST = (
-      n: number,
-      c: string,
-      r?: number,
-      op?: THREE.MeshStandardMaterialParameters
-    ) => {
-      const geometry = new THREE.SphereGeometry(r || 0.2, 8, 6);
-      const material = mat(c, op);
-      return Array.from({ length: n }, () => {
-        const particle = new THREE.Mesh(geometry, material);
-        root.add(particle);
-        return particle;
-      });
+    const particles = (count: number, geometry: THREE.BufferGeometry, material: THREE.Material, parent = root) => {
+      const mesh = new THREE.InstancedMesh(geometry, material, count);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.visible = false;
+      // Positions change every frame. Path streams get a fixed bound covering their whole route.
+      mesh.frustumCulled = false;
+      parent.add(mesh);
+      return mesh;
     };
+    const DUST = (n: number, c: string, r = 0.2) => particles(n, new THREE.SphereGeometry(r, 8, 6), mat(c));
     const BITS = (n: number, c: string, w: number, h: number, d: number) =>
-      Array.from({ length: n }, () => box(w, h, d, c, 0, -5, 0, root));
+      sh(particles(n, new THREE.BoxGeometry(w, h, d), mat(c)));
+    const pathSamples = new WeakMap<THREE.Curve<THREE.Vector3>, THREE.Vector3[]>();
+    const particleMatrix = new THREE.Matrix4();
+    const particlePoint = V3();
     const along = (
-      arr: THREE.Mesh[],
+      mesh: THREE.InstancedMesh,
       curve: THREE.Curve<THREE.Vector3>,
       t: number,
       speed: number,
       on: boolean
-    ) =>
-      arr.forEach((m, i) => {
-        m.visible = on;
-        if (on)
-          m.position.copy(
-            curve.getPointAt((((i / arr.length + t * speed) % 1) + 1) % 1)
-          );
-      });
+    ) => {
+      mesh.visible = on;
+      if (!on) return;
+      let samples = pathSamples.get(curve);
+      if (!samples) {
+        samples = curve.getSpacedPoints(128);
+        pathSamples.set(curve, samples);
+      }
+      if (mesh.userData.path !== curve) {
+        mesh.userData.path = curve;
+        mesh.geometry.computeBoundingSphere();
+        mesh.boundingSphere = new THREE.Sphere().setFromPoints(samples);
+        mesh.boundingSphere.radius += mesh.geometry.boundingSphere!.radius;
+        mesh.frustumCulled = true;
+      }
+      for (let i = 0; i < mesh.count; i++) {
+        const position = THREE.MathUtils.euclideanModulo(i / mesh.count + t * speed, 1) * (samples.length - 1);
+        const index = Math.min(Math.floor(position), samples.length - 2);
+        particlePoint.lerpVectors(samples[index], samples[index + 1], position - index);
+        mesh.setMatrixAt(i, particleMatrix.makeTranslation(particlePoint));
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    };
     const belt = (
       x0: number,
       y0: number,
@@ -613,9 +661,8 @@ export function PlantWorld({
     const B0 = belt(-26.5, 1.0, -24.0, 2.95, -6, 0.8);
     const b0Bits = BITS(10, FC[0], 0.22, 0.14, 0.22);
 
-    const loaderVehicle = makeVehicle(tractorSource,0.78);
     const LD = { g: new THREE.Group() };
-    LD.g.add(loaderVehicle.model);
+    const loaderSlot: VehicleSlot = { parent: LD.g, scale: 0.78 };
     root.add(LD.g);
     const arm = new THREE.Group();
     arm.position.set(-0.3, 1.7, 0);
@@ -760,8 +807,7 @@ export function PlantWorld({
     cyl(0.7, 0.7, 2.0, C.card, -29.3, 1.0, 6, root, null, 18);
     cone(0.7, 0.6, C.card, -29.3, 2.0, 6, root, 18);
     const B5 = belt(-28.6, 0.55, -24.0, 2.95, 6, 0.7);
-    const bales = BITS(3, "#d1a843", 0.55, 0.35, 0.45);
-    bales.forEach(bale => { bale.material = mat("#dfcba5"); });
+    const bales = BITS(3, "#dfcba5", 0.55, 0.35, 0.45);
     const straw = BITS(10, "#e0c060", 0.3, 0.05, 0.05);
     const meal = BITS(14, "#c9a446", 0.12, 0.1, 0.12);
     const RD = poly([
@@ -787,7 +833,7 @@ export function PlantWorld({
     const dg = new THREE.Group();
     dg.position.set(DX, 0, 0);
     root.add(dg);
-    const shellSteel = "#abb6b5",
+    const shellSteel = "#4c9a5c",
       YEL = "#e3b21c";
 
     const wall = new THREE.Mesh(
@@ -839,6 +885,16 @@ export function PlantWorld({
       bolts.setMatrixAt(i, boltPose);
     }
     dg.add(bolts);
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(DR + 0.05, 0.05, 6, 64, TL), mat(YEL));
+    rail.rotation.set(-PI / 2, 0, TS - PI / 2);
+    rail.position.y = DH + 0.9;
+    dg.add(rail);
+    const uprights = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.9, 0.05), mat(YEL), 31);
+    for (let i = 0; i < uprights.count; i++) {
+      const angle = TS + TL * i / (uprights.count - 1);
+      uprights.setMatrixAt(i, boltPose.makeTranslation((DR + 0.05) * Math.sin(angle), DH + 0.45, (DR + 0.05) * Math.cos(angle)));
+    }
+    dg.add(uprights);
     for (const th of [TS, TS + TL]) {
       const e = box(
         0.35,
@@ -888,6 +944,14 @@ export function PlantWorld({
     );
     slurry.position.y = SH / 2;
     dg.add(slurry);
+    for (const angle of [TS, TS + TL]) {
+      const face = new THREE.PlaneGeometry(DR - 0.12, SH);
+      face.translate((DR - 0.12) / 2, 0, 0);
+      const slice = new THREE.Mesh(face, slM);
+      slice.rotation.y = angle - PI / 2;
+      slice.position.y = SH / 2;
+      dg.add(slice);
+    }
 
     const DC0 = new THREE.Color("#e6ece9"),
       DC1 = new THREE.Color("#bfe0ef");
@@ -909,6 +973,8 @@ export function PlantWorld({
 
     cyl(0.2, 0.2, 3.0, "#7d8486", 0, DH + 1.5, 0, dg, null, 12);
     cyl(1.0, 1.0, 0.16, "#7d8486", 0, 9.0, 0, dg, null, 20);
+    for (const x of [-0.8, 0.8]) box(0.12, 1.9, 0.12, "#d0682a", x, 10, 0, dg);
+    box(1.8, 0.14, 0.3, "#d0682a", 0, 10.95, 0, dg);
     box(0.7, 0.5, 0.7, "#2f4f8f", 0, 9.35, 0, dg);
     cyl(0.32, 0.32, 0.9, "#2f5fb3", 0, 10.05, 0, dg, null, 18);
     // Realistic industrial details: caged access ladder, roof catwalk & bolted manways
@@ -955,15 +1021,11 @@ export function PlantWorld({
       return g;
     });
 
-    const BUBG = new THREE.SphereGeometry(0.09, 6, 5),
-      BUBM = mat(C.card, { transparent: true, opacity: 0.85 });
-    const BUB = Array.from({ length: 50 }, () => {
+    const bubbles = particles(50, new THREE.SphereGeometry(0.09, 6, 5), mat(C.card, { transparent: true, opacity: 0.85 }), dg);
+    const BUB = Array.from({ length: bubbles.count }, () => {
       const th = TS + 0.12 + Math.random() * (TL - 0.24),
         rr = Math.sqrt(Math.random()) * (DR - 0.6);
-      const m = new THREE.Mesh(BUBG, BUBM);
-      dg.add(m);
       return {
-        m,
         x: rr * Math.sin(th),
         z: rr * Math.cos(th),
         o: Math.random(),
@@ -1027,7 +1089,7 @@ export function PlantWorld({
     root.add(MS_GROUP);
     const INNER: {
       x: number; z: number; r: number; h: number;
-      front: THREE.Mesh; up: THREE.Mesh[]; dn: THREE.Mesh[];
+      front: THREE.Mesh; up: THREE.InstancedMesh; dn: THREE.InstancedMesh;
     }[] = [];
 
     const vessel = (r: number, h: number, x: number, z: number,
@@ -1476,6 +1538,23 @@ export function PlantWorld({
     /* 6 Field Use — Realistic GLB Tractors, FOM Ballistic Granule Spreader & LFOM Boom Sprayer */
     tplane(15, 12, "soil", 4, -9, 0.03, 26, root);
     tplane(15, 12, "soil", 4, 9, 0.03, 26, root);
+    const rows = [21.6, 22.1, 24, 24.5, 27.5, 28, 29.9, 30.4];
+    const clumpsPerRow = 23;
+    const crop = new THREE.InstancedMesh(napierClumpGeometry(true),
+      mat(C.napier, { vertexColors: true, side: THREE.DoubleSide }), rows.length * clumpsPerRow);
+    const planting = new THREE.Object3D();
+    rows.forEach((z, row) => {
+      for (let i = 0; i < clumpsPerRow; i++) {
+        const x = 2.4 + i * 0.6;
+        planting.position.set(x, 0.04, z);
+        planting.rotation.y = x * 5 + z;
+        planting.scale.set(1, 1.35 + Math.sin(x * 3 + z) * 0.2, 1);
+        planting.updateMatrix();
+        crop.setMatrixAt(row * clumpsPerRow + i, planting.matrix);
+      }
+    });
+    crop.receiveShadow = true;
+    root.add(crop);
 
     // Subtle wet soil moisture darkening behind LFOM boom sprayer
     const wetTrail = new THREE.Mesh(
@@ -1495,8 +1574,7 @@ export function PlantWorld({
     // T1: Real GLB Tractor + Realistic FOM V-Hopper Manure Spreader with spinning beater drum
     const T1Group = new THREE.Group();
     root.add(T1Group);
-    const t1Veh = makeVehicle(tractorSource, 0.72);
-    T1Group.add(t1Veh.model);
+    const spreaderSlot: VehicleSlot = { parent: T1Group, scale: 0.72 };
     const t1Susp = createSuspensionState();
 
     // V-Hopper spreader trailer
@@ -1526,8 +1604,7 @@ export function PlantWorld({
     // T2: Real GLB Tractor + Realistic LFOM Tank & Multi-Nozzle Boom Sprayer
     const T2Group = new THREE.Group();
     root.add(T2Group);
-    const t2Veh = makeVehicle(tractorSource, 0.72);
-    T2Group.add(t2Veh.model);
+    const sprayerSlot: VehicleSlot = { parent: T2Group, scale: 0.72 };
     const t2Susp = createSuspensionState();
 
     const sprayer = new THREE.Group();
@@ -1578,6 +1655,26 @@ export function PlantWorld({
     root.add(lfomMist);
     const fieldDummy = new THREE.Object3D();
 
+    const returnRoute = new THREE.CatmullRomCurve3([
+      V3(4,0.3,20.6), V3(-6,0.3,18.6), V3(-20,0.3,14.5), V3(-31,0.3,9.6), V3(-35.8,0.3,1.8),
+    ]);
+    const returnLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(returnRoute.getSpacedPoints(140)),
+      new THREE.LineDashedMaterial({ color: C.napier, dashSize: 0.6, gapSize: 0.4 }));
+    returnLine.computeLineDistances();
+    root.add(returnLine);
+    const returningNapier = BITS(14, C.napier, 0.32, 0.16, 0.32);
+
+    // Group fixed steelwork within each moving frame of reference. Valves, wheels,
+    // cutaways and material streams retain their original pivots and visibility.
+    batchRigidFittings(root, new Set<THREE.Object3D>([
+      dg, PF, MS_GROUP, MB_GROUP, ...PFP, ...MX, ...AG, dome,
+      ...TANKS.map(tank => tank.sw), ftSw, LD.g, arm, bk, bkL,
+      ...rams.flatMap(ram => [ram.pivot, ram.rod]), rot, drum, auger,
+      ...INNER.map(vessel => vessel.front), ...g1, ...g2, ...g3, ...g3m, ...g3b,
+      xvValve.handwheel, xvValve.indicator, flare.flame, fw, needle, hoseM, TK,
+      ...TW0.map(wheel => wheel.g), fom, liq, T1Group, T2Group, beaterDrum, wetTrail,
+    ]));
+
     /* Hotspots */
     type Anchor = [number, number, number];
     const anchors: Record<string, Anchor | (() => Anchor)> = {
@@ -1605,7 +1702,7 @@ export function PlantWorld({
       field: [0, 0.5, 26],
     };
 
-    const KK = [0, 0.075, 0.185, 0.29, 0.338, 0.43, 0.555, 0.615, 0.64, 0.66, 0.68, 0.8, 0.95];
+    const KK = [0, 0.075, 0.185, 0.29, 0.338, 0.43, 0.555, 0.615, 0.68, 0.8, 0.95];
     const KP: ([number, number, number, number, number, number] | null)[] = [
       [8, 104, 16, 8, 0, 11],
       [-29, 14, 27, -29, 1, 2.5],
@@ -1615,8 +1712,6 @@ export function PlantWorld({
       [17, 9, 21, 22, 1.6, 4],
       null,
       null,
-      [8, 42, 59, 8, 1, 11],
-      [-8, 16, 28, -9, 3, 2],
       [1, 8, 23, -0.8, 2, 12],
       [0, 16, 50, 0, 0, 25.5],
       [8, 54, 68, 8, 0, 12],
@@ -1643,13 +1738,14 @@ export function PlantWorld({
 
     const step = (
       p: number,
-      dt: number,
+      frameDelta: number,
       tt: number,
       cam: THREE.PerspectiveCamera,
       W: number,
       H: number,
       aim: (position: THREE.Vector3, target: THREE.Vector3) => void
     ) => {
+      const dt = frameDelta * 0.56;
       if (digRef.current !== lastDigType) {
         lastDigType = digRef.current;
         animateEquipmentReveal3D(lastDigType === "cstr" ? dg : PF);
@@ -1680,6 +1776,8 @@ export function PlantWorld({
         unl = clamp((dp - 0.72) / 0.26) * NC;
       let st = B.findIndex((b, i) => i < 8 && p < B[i + 1]);
       if (st < 0) st = 7;
+      returnLine.visible = st >= 6;
+      along(returningNapier, returnRoute, tt, 0.06, returnLine.visible);
 
       TANKS.forEach((t, i) => (t.sw.rotation.y += dt * (1.2 + i * 0.2)));
       FP.forEach((c, i) => along(fpD[i], c, tt, 0.16, true));
@@ -1694,7 +1792,7 @@ export function PlantWorld({
         arm.rotation.z = a;
         bk.rotation.z = -a + tl;
         bkL.visible = ld;
-        if (ldLast !== null) loaderVehicle.roll((x - ldLast) * Math.cos(yaw));
+        if (ldLast !== null) loaderSlot.vehicle?.roll((x - ldLast) * Math.cos(yaw));
         ldLast = x;
         rams.forEach(({pivot,rod}) => {
           const dx = arm.position.x+1.25*Math.cos(a)-pivot.position.x;
@@ -1724,12 +1822,16 @@ export function PlantWorld({
       along(rdD, RD, tt, 0.2, true);
 
       MX.forEach((m) => (m.rotation.x += dt * 9));
-      BUB.forEach((b) => {
-        const q = (b.o + tt * b.s) % 1;
-        b.m.position.set(b.x, 0.3 + q * (SH - 0.4), b.z);
-        b.m.visible = g > 0.02;
-        b.m.scale.setScalar(0.6 + 0.4 * g);
-      });
+      bubbles.visible = g > 0.02 && dg.visible;
+      if (bubbles.visible) {
+        const radiusScale = 0.6 + 0.4 * g;
+        particleMatrix.makeScale(radiusScale, radiusScale, radiusScale);
+        BUB.forEach((b, i) => {
+          const q = (b.o + tt * b.s) % 1;
+          bubbles.setMatrixAt(i, particleMatrix.setPosition(b.x, 0.3 + q * (SH - 0.4), b.z));
+        });
+        bubbles.instanceMatrix.needsUpdate = true;
+      }
       AG.forEach((a) => (a.rotation.y += dt * 1.4));
       dome.scale.y = 0.3; // The cutaway exposes a fixed steel roof.
       (dome.material as THREE.MeshPhysicalMaterial).color
@@ -1749,24 +1851,25 @@ export function PlantWorld({
       INNER.forEach((v) => {
         v.front.visible = st !== 2;
         const von = st === 2 && u > 0.02 && (isMS || v.x === U1);
-        v.up.forEach((m, i) => {
-          const q = (i / v.up.length + tt * 0.3) % 1;
-          m.visible = von;
-          m.position.set(
+        v.up.visible = v.dn.visible = von;
+        if (!von) return;
+        for (let i = 0; i < v.up.count; i++) {
+          const q = (i / v.up.count + tt * 0.3) % 1;
+          v.up.setMatrixAt(i, particleMatrix.makeTranslation(
             v.x + Math.sin(i * 2.3) * v.r * 0.55,
             0.5 + q * (v.h - 1),
             v.z + Math.cos(i * 2.3) * v.r * 0.55
-          );
-        });
-        v.dn.forEach((m, i) => {
-          const q = (i / v.dn.length + tt * 0.45) % 1;
-          m.visible = von;
-          m.position.set(
+          ));
+        }
+        for (let i = 0; i < v.dn.count; i++) {
+          const q = (i / v.dn.count + tt * 0.45) % 1;
+          v.dn.setMatrixAt(i, particleMatrix.makeTranslation(
             v.x + Math.cos(i * 1.7) * v.r * 0.6,
             v.h - 0.5 - q * (v.h - 1),
             v.z + Math.sin(i * 1.7) * v.r * 0.6
-          );
-        });
+          ));
+        }
+        v.up.instanceMatrix.needsUpdate = v.dn.instanceMatrix.needsUpdate = true;
       });
       const xvOpen = u > 0.02 && open;
       if (xvOpen !== lastXvOpen) {
@@ -1815,8 +1918,8 @@ export function PlantWorld({
 
       // Roll GLB tractor wheels + apply rigid-body soil suspension physics
       if (lastF) {
-        t1Veh.roll(Math.abs(fxPos - lastF[0]));
-        t2Veh.roll(Math.abs(sxPos - lastF[1]));
+        spreaderSlot.vehicle?.roll(Math.abs(fxPos - lastF[0]));
+        sprayerSlot.vehicle?.roll(Math.abs(sxPos - lastF[1]));
       }
       lastF = [fxPos, sxPos];
 
@@ -1909,9 +2012,7 @@ export function PlantWorld({
       }
       if (moving) lfomMist.instanceMatrix.needsUpdate = true;
 
-      const phase = (p - B[st]) / (B[st + 1] - B[st]);
-      const travel = reducedMotion.matches ? 1 : ss(clamp(phase / 0.5));
-      const cameraProgress = lerp(st ? stops[st - 1] : 0, stops[st], travel);
+      const cameraProgress = reducedMotion.matches ? stops[st] : p;
       let A: number[], Bk: number[], tCam = 0;
       if (cameraProgress <= KK[0]) {
         A = Bk = key(0, pt);
@@ -1932,7 +2033,7 @@ export function PlantWorld({
       tL.set(lerp(A[3], Bk[3], tCam), lerp(A[4], Bk[4], tCam), lerp(A[5], Bk[5], tCam));
       const fit = Math.min(1.7, Math.max(1, 1.42 * H / W));
       tP.sub(tL).multiplyScalar(fit).add(tL);
-      const k = first || reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 3.4);
+      const k = first || reducedMotion.matches ? 1 : 1 - Math.exp(-frameDelta * 14);
       first = false;
       camP.lerp(tP, k);
       camL.lerp(tL, k);
@@ -1946,19 +2047,41 @@ export function PlantWorld({
         const x = (PV.x + 1) * W / 2, y = (1 - PV.y) * H / 2 - 18;
         const outside = Math.abs(PV.z) > 1 || x < 23 || x > W - 23 || y < 64 || y > H - 28;
         const overlaps = placed.some(other => Math.hypot(x - other.x, y - other.y) < 45);
-        button.hidden = outside || overlaps;
+        if (button.hidden !== (outside || overlaps)) button.toggleAttribute("hidden", outside || overlaps);
         if (!button.hidden) {
           placed.push({ x, y });
-          button.style.transform = `translate3d(${Math.round(x - 22)}px,${Math.round(y - 22)}px,0)`;
+          const transform = `translate3d(${Math.round(x - 22)}px, ${Math.round(y - 22)}px, 0px)`;
+          if (button.style.transform !== transform) button.style.setProperty("transform", transform);
         }
       }
     };
 
-    return { root, step };
-  }, [tractorSource, mud, markerRefs]);
+    return { root, step, vehicles: [loaderSlot, spreaderSlot, sprayerSlot] };
+  }, [mud, markerRefs]);
+
+  const warmedEngine = useRef<THREE.Group | null>(null);
+  const warmup = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (warmup.current !== null) window.cancelIdleCallback(warmup.current);
+    warmup.current = null;
+    warmedEngine.current = null;
+  }, [engine]);
 
   useFrame((state, delta) => {
-    const dt = Math.min(0.05, delta) * 0.56;
+    // After daylight reflections are ready, compile the other chapters' materials
+    // during idle time so the first scroll into an equipment bay can reuse them.
+    if (warmedEngine.current !== engine.root && state.scene.environment &&
+      typeof window.requestIdleCallback === "function" && state.gl.extensions.has("KHR_parallel_shader_compile")) {
+      warmedEngine.current = engine.root;
+      warmup.current = window.requestIdleCallback(() => {
+        warmup.current = null;
+        void state.gl.compileAsync(engine.root, state.camera, state.scene).catch(() => {
+          // The renderer can still compile materials lazily after a context reset.
+          warmedEngine.current = null;
+        });
+      });
+    }
+    const dt = Math.min(0.05, delta);
     engine.step(
       pSRef.current,
       dt,
@@ -1979,7 +2102,21 @@ export function PlantWorld({
         fogFar={300}
       />
       <primitive ref={rootGroupRef} object={engine.root} />
-      {showNapierReturn && <SceneLabel position={[-6, 1.2, 17]} className="napierReturn"
+      <Suspense fallback={null}><PlantTractors slots={engine.vehicles} /></Suspense>
+      {stage === 1 && digType === "cstr" && <>
+        <SceneLabel position={[-10, 11.4, 0]} className="plantCallout" text="Central agitator" />
+        <SceneLabel position={[-6.6, 0.9, -4]} className="plantCallout" text="+ 4 submersible mixers" />
+        <SceneLabel position={[-13.2, 7.8, -2.4]} className="plantCallout"
+          text={() => `Gas dome · ${Math.round(100 * ss(clamp((pSRef.current - 0.14) / 0.1)))}% full`} />
+        <SceneLabel position={[-5.8, 6.9, 4.6]} className="plantCallout wideCallout" text="Raj MudX digester" />
+      </>}
+      {stage === 1 && digType === "pfr" && <>
+        <SceneLabel position={[-10, 8, 2.4]} className="plantCallout" text="Plug flow digester" />
+        <SceneLabel position={[-11.7, 3.7, 4]} className="plantCallout" text="4 transverse paddle agitators" />
+      </>}
+      {stage === 7 && overviewLabels.map(([text, position]) =>
+        <SceneLabel key={text} position={position} className="plantCallout wideCallout" text={text} />)}
+      {(stage === 6 || stage === 7) && <SceneLabel position={[-6, 1.2, 17]} className="napierReturn"
         text="Napier → Back to the plant · Circular economy" />}
       <Suspense fallback={null}><BoundaryTrees /></Suspense>
       <group position={[MUD_HOPPER_X,1.82,-6]}>

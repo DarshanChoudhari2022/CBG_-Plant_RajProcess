@@ -153,19 +153,6 @@ export function animateHeroEntrance(container: HTMLElement) {
 }
 
 /**
- * Animates a HUD stage transition pill or hotspot tooltip with Anime.js v5.
- */
-export function animateHudPop(el: HTMLElement | null) {
-  if (!el || prefersReducedMotion()) return;
-  animate(el, {
-    opacity: [0.65, 1],
-    translateY: [6, 0],
-    duration: 360,
-    ease: "outCubic",
-  });
-}
-
-/**
  * Animates a harvester cutter head oscillation & chaff burst using Anime.js v5 spring physics.
  */
 export function animateCutPulse3D(cutterHead: THREE.Object3D | null) {

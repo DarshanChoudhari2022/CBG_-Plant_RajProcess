@@ -7,6 +7,7 @@ const NAV_LINKS = [
   { label: "Feedstocks", href: "/#feeds" },
   { label: "3D Farm", href: "/#farm" },
   { label: "CBG Plant", href: "/#scene" },
+  { label: "Plant map", href: "/#plants" },
   { label: "Calculators", href: "/calculators" },
   { label: "Technology", href: "/technology" },
   { label: "Services", href: "/services" },
@@ -30,7 +31,9 @@ export function SheetHeader() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             alt="Raj Process Equipments and Systems Pvt. Ltd."
-            src="/images/logo-light.png"
+            src="/images/raj-process-header.webp"
+            width={540}
+            height={116}
           />
         </a>
 

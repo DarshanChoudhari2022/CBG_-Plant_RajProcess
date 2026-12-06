@@ -6,10 +6,11 @@ import { InspectionToggle } from "./InspectionToggle";
 import { useSceneVisibility } from "@/lib/useSceneVisibility";
 import { useEffect, useRef, useState } from "react";
 import { clamp } from "@/lib/sceneMath";
-import { animateHudPop } from "@/lib/anime3d";
+import { animateHudPop, watchSceneProgress } from "@/lib/sceneProgress";
 import { useSmoothScroll } from "./SmoothScrollProvider";
 import { CUTS, dayAt } from "./farmTimeline";
 import { TractorInspector } from "./TractorInspector";
+import { useSceneAccess } from "@/lib/useSceneAccess";
 
 const loadWorld = () => import("./FarmWorld");
 const FarmWorld = lazy(() => loadWorld().then(module => ({ default: module.FarmWorld })));
@@ -24,7 +25,8 @@ const FUNITS = [
 ];
 export function FarmScene() {
   const secRef = useRef<HTMLElement>(null);
-  const { visible, visited } = useSceneVisibility(secRef);
+  const { visible, visited } = useSceneVisibility(secRef, 480);
+  const access = useSceneAccess(visited);
   const [inspecting, setInspecting] = useState(false);
   const railRef = useRef<HTMLDivElement>(null);
   const fdayRef = useRef<HTMLSpanElement>(null);
@@ -42,29 +44,9 @@ export function FarmScene() {
   useEffect(() => {
     const sec = secRef.current;
     if (!sec || !visible) return;
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-
-    const bounds = sec.getBoundingClientRect();
-    pFRef.current = clamp(-bounds.top / Math.max(1, bounds.height - window.innerHeight));
-    let lastNow = performance.now();
-    let rafId = 0;
-    let lastRenderedProgress = -1;
-
-    const frame = (now: number) => {
-      rafId = requestAnimationFrame(frame);
-      const dt = Math.min(0.05, (now - lastNow) / 1000);
-      lastNow = now;
-
-      const r = sec.getBoundingClientRect();
-      const target = clamp(-r.top / Math.max(1, r.height - window.innerHeight));
-      pFRef.current += (target - pFRef.current) * (reduce ? 1 : Math.min(1, dt * 4));
-      if (Math.abs(target - pFRef.current) < 0.000001) pFRef.current = target;
-      const pF = pFRef.current;
-      if (pF === lastRenderedProgress) return;
-      lastRenderedProgress = pF;
-
+    const bars = railRef.current?.querySelectorAll("i > b");
+    let previousDay = -1;
+    return watchSceneProgress(sec, pFRef, (pF) => {
       let fs = FB.findIndex((b, i) => i < 5 && pF < FB[i + 1]);
       if (fs < 0) fs = 4;
       if (fs !== curFRef.current) {
@@ -77,18 +59,20 @@ export function FarmScene() {
         }
       }
 
-      if (railRef.current) {
-        [...railRef.current.children].forEach((el, i) => {
-          const b = el.querySelector("b");
-          if (b) {
-            (b as HTMLElement).style.transform = `scaleX(${clamp(
-              (pF - FB[i]) / (FB[i + 1] - FB[i])
-            )})`;
-          }
-        });
-      }
+      bars?.forEach((bar, i) => {
+        const fill = clamp((pF - FB[i]) / (FB[i + 1] - FB[i]));
+        (bar as HTMLElement).style.transform = `scaleX(${fill})`;
+      });
 
       const d = Math.round(dayAt(pF));
+      if (fcutRef.current) {
+        let cut = CUTS[0];
+        for (const candidate of CUTS) if (pF >= candidate.ps) cut = candidate;
+        const label = `Cut ${cut.n} · day ${cut.day}`;
+        if (fcutRef.current.textContent !== label) fcutRef.current.textContent = label;
+      }
+      if (previousDay === d) return;
+      previousDay = d;
       if (fdayRef.current) fdayRef.current.textContent = "Day " + d;
       if (ovDayRef.current) ovDayRef.current.textContent = String(d);
       if (ovDotsRef.current) {
@@ -96,16 +80,7 @@ export function FarmScene() {
           e.classList.toggle("on", d >= [90, 150, 210, 270, 330][i] - 0.5)
         );
       }
-      if (fcutRef.current) {
-        let nc = 1;
-        for (const c of CUTS) if (pF >= c.ps) nc = c.n;
-        fcutRef.current.textContent =
-          "Cut " + nc + " · day " + [0, 90, 150, 210][nc];
-      }
-    };
-
-    rafId = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(rafId);
+    });
   }, [visible]);
 
   const jumpTo = (i: number) => {
@@ -281,9 +256,9 @@ export function FarmScene() {
             </div>
           </div>
 
-          <InspectionToggle active={inspecting} onChange={setInspecting} />
-          <div className="canvasWrap" data-lenis-prevent={inspecting || undefined}>
-            <SceneViewport preview="/images/farm-preview.webp" visited={visited} preload={loadWorld}
+          <InspectionToggle active={inspecting && access.mode === "live"} available={access.mode !== "unavailable"} onChange={next => { if (next) access.load(); setInspecting(next); }} />
+          <div className="canvasWrap" data-lenis-prevent={inspecting && access.mode === "live" || undefined}>
+            <SceneViewport preview={`/images/tour/farm-${curF + 1}.webp`} previewAlt={FUNITS[curF]} access={access} preload={loadWorld}
               frameloop={visible ? "always" : "demand"}
               shadows
               dpr={[1, 1.5]}
@@ -291,7 +266,7 @@ export function FarmScene() {
               gl={{ antialias: true, powerPreference: "high-performance" }}
               style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
             >
-              {visited && <FarmWorld inspecting={inspecting} pRef={pFRef} onLabelState={() => {}} />}
+              <FarmWorld inspecting={inspecting} pRef={pFRef} />
             </SceneViewport>
 
             <div className="f3ov">

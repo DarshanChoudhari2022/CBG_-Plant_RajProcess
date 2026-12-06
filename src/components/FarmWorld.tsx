@@ -9,7 +9,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { SceneLabel } from "./r3f/SceneLabel";
 
 import * as THREE from "three";
-import { brandTex, clamp, lerp, ss } from "@/lib/threeKit";
+import { brandTex, clamp, isLiteDevice, lerp, ss } from "@/lib/threeKit";
 import { createTerrainPBR } from "@/lib/pbrTextures";
 import { animateCutPulse3D } from "@/lib/anime3d";
 import {
@@ -101,12 +101,10 @@ function passed(
 
 export function FarmWorld({
   pRef,
-  onLabelState,
   inspecting,
 }: {
   pRef: React.MutableRefObject<number>;
   inspecting: boolean;
-  onLabelState: (s: { day: number }) => void;
 }) {
   const { camera, size } = useThree();
   const placeCamera = useInspectionCamera(inspecting);
@@ -130,7 +128,8 @@ export function FarmWorld({
 
   /* Displaced Soil Geometry */
   const soilGeo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(FL, FW, 152, 48);
+    const lite = isLiteDevice();
+    const g = new THREE.PlaneGeometry(FL, FW, lite ? 76 : 152, lite ? 32 : 48);
     g.rotateX(-Math.PI / 2);
     const sp = g.attributes.position;
     g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(sp.count * 3), 3));
@@ -167,7 +166,9 @@ export function FarmWorld({
     return arr;
   }, []);
 
-  const clumpGeo = useMemo(napierClumpGeometry, []);
+  const clumpGeo = useMemo(() => napierClumpGeometry(isLiteDevice()), []);
+  const cropProgress = useRef(-1);
+  const windTime = useRef({ value: 0 });
 
   const grassRef = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
@@ -268,7 +269,6 @@ export function FarmWorld({
     const dt = Math.min(0.05, delta);
     const p = pRef.current;
     const D = dayAt(p);
-    onLabelState({ day: Math.round(D) });
 
     let mode = "grow";
     let rp: ReturnType<typeof rigPose> | null = null;
@@ -334,8 +334,9 @@ export function FarmWorld({
 
       const im = grassRef.current;
       if (im) im.visible = mode !== "prep";
-      if (im?.visible) {
-        const nowSec = state.clock.getElapsedTime();
+      windTime.current.value = reducedMotion.matches ? 0 : state.clock.elapsedTime;
+      if (im?.visible && cropProgress.current !== p) {
+        cropProgress.current = p;
         for (let i = 0; i < CL.length; i++) {
           const c = CL[i];
           let h = 0;
@@ -359,8 +360,7 @@ export function FarmWorld({
               h = lerp(0.22, 0.34, clamp((p - PLANT[0]) / 0.12));
           }
           const w = h <= 0 ? 0 : 0.55 + 0.38 * clamp(h / 3.2);
-          const sway = h > 0.35 ? Math.sin(nowSec * 2.1 + c.x * 0.45 + c.z * 0.35) * 0.045 * clamp(h / 3.2) : 0;
-          Q.setFromEuler(clumpRotation.set(sway * 0.6, c.x * 7, sway));
+          Q.setFromEuler(clumpRotation.set(0, c.x * 7, 0));
           M4.compose(
             V.set(c.x, 0, c.z),
             Q,
@@ -500,7 +500,7 @@ export function FarmWorld({
         tL.current.set(px, 1, pz);
         tP.current.sub(tL.current).multiplyScalar(1.18).add(tL.current);
       }
-      const k = firstRef.current || reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 3.2);
+      const k = firstRef.current || reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 9);
       firstRef.current = false;
       camP.current.lerp(tP.current, k);
       camL.current.lerp(tL.current, k);
@@ -541,9 +541,9 @@ export function FarmWorld({
       }
     }
 
-    const night = getNightFactor(p, state.clock.getElapsedTime());
+    const night = getNightFactor(p);
     poleLightRefs.current.forEach((l) => {
-      if (l) l.intensity = night * 28;
+      if (l) l.intensity = night * 52;
     });
     poleBulbMatsRef.current.forEach((m) => {
       if (m) m.emissiveIntensity = night * 2.8;
@@ -680,7 +680,7 @@ export function FarmWorld({
                 position={[0, 4.9, -1.2]}
                 color="#ffd68a"
                 intensity={0}
-                distance={28}
+                distance={48}
                 decay={1.5}
               />
             )}
@@ -748,6 +748,15 @@ export function FarmWorld({
       >
         <meshStandardMaterial
           color="#6aa344"
+          onBeforeCompile={shader => {
+            shader.uniforms.windTime = windTime.current;
+            shader.vertexShader = "uniform float windTime;\n" + shader.vertexShader.replace("#include <begin_vertex>", `
+              #include <begin_vertex>
+              float height = instanceMatrix[1].y;
+              float phase = dot(instanceMatrix[3].xz, vec2(0.45, 0.35)) + windTime * 2.1;
+              transformed.x += sin(phase) * position.y * position.y * min(height, 3.2) * 0.035;
+            `);
+          }}
           vertexColors
           roughness={0.72}
           envMapIntensity={0.28}

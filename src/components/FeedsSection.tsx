@@ -6,6 +6,7 @@ import { InspectionToggle } from "./InspectionToggle";
 import { useSceneVisibility } from "@/lib/useSceneVisibility";
 import { useRef, useState } from "react";
 import { FEED6 } from "./feedstockData";
+import { useSceneAccess } from "@/lib/useSceneAccess";
 
 const loadWorld = () => import("./FeedsWorld");
 const FeedsWorld = lazy(() => loadWorld().then(module => ({ default: module.FeedsWorld })));
@@ -13,6 +14,7 @@ const FeedsWorld = lazy(() => loadWorld().then(module => ({ default: module.Feed
 export function FeedsSection() {
   const feedRef = useRef<HTMLElement>(null);
   const { visible, visited } = useSceneVisibility(feedRef);
+  const access = useSceneAccess(visited);
   const [fSel, setFSel] = useState(-1);
   const [inspecting, setInspecting] = useState(false);
   const [fUser, setFUser] = useState(false);
@@ -28,13 +30,14 @@ export function FeedsSection() {
         <h2>Multi-feedstock. One plant.</h2>
         <p>
           Kilograms of each feedstock needed to make <b>1 kg of CBG</b> (Raj
-          Process figures). Tap a feedstock to look closer.
+          Process figures). Follow the trailer to the receiving pit. A conveyor
+          carries the tipped material to feed preparation before digestion.
         </p>
       </div>
-      <div className="feedsStage" id="fstage" data-lenis-prevent={inspecting || undefined}>
-        <InspectionToggle active={inspecting} onChange={setInspecting} />
+      <div className="feedsStage" id="fstage" data-lenis-prevent={inspecting && access.mode === "live" || undefined}>
+        <InspectionToggle active={inspecting && access.mode === "live"} available={access.mode !== "unavailable"} onChange={next => { if (next) access.load(); setInspecting(next); }} />
         <div className="feedCanvas">
-        <SceneViewport preview="/images/feeds-preview.webp" distantTractor visited={visited} preload={loadWorld}
+        <SceneViewport preview="/images/feeds-preview.webp" previewAlt="Six feedstocks delivered to the CBG plant" priorityPreview distantTractor access={access} preload={loadWorld}
               frameloop={visible ? "always" : "demand"}
           shadows
           dpr={[1, 1.5]}
@@ -42,12 +45,12 @@ export function FeedsSection() {
           gl={{ antialias: true, powerPreference: "high-performance" }}
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
         >
-          {visited && <FeedsWorld
+          <FeedsWorld
             fSel={fSel}
             fUser={fUser}
             inspecting={inspecting}
             onAutoSelect={(idx) => setFSel(idx)}
-          />}
+          />
         </SceneViewport>
         </div>
         <label className="phoneFeed">

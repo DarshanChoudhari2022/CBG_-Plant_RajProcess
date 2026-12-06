@@ -8,11 +8,7 @@ import React, {
   useState,
   useCallback,
 } from "react";
-import Lenis from "lenis";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-
-gsap.registerPlugin(ScrollTrigger);
+import type Lenis from "lenis";
 
 interface SmoothScrollContextValue {
   lenis: Lenis | null;
@@ -40,36 +36,35 @@ export function SmoothScrollProvider({
 }) {
   const [lenis, setLenis] = useState<Lenis | null>(null);
   const lenisRef = useRef<Lenis | null>(null);
+  const wake = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-
-    const instance = new Lenis({
-      lerp: reduce ? 1 : 0.10,
-      smoothWheel: !reduce,
-      wheelMultiplier: 0.82,
-      touchMultiplier: 1,
-      autoRaf: false,
-    });
-
-    lenisRef.current = instance;
-    setLenis(instance);
-
-    instance.on("scroll", ScrollTrigger.update);
-
-    const tick = (time: number) => {
-      instance.raf(time * 1000);
-    };
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
-
+    if (!window.matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)").matches) return;
+    let disposed = false;
+    let frame = 0;
+    void import("lenis").then(({ default: Lenis }) => {
+      if (disposed) return;
+      const instance = new Lenis({ lerp: 0.10, wheelMultiplier: 0.82, autoRaf: false });
+      const tick = (time: number) => {
+        instance.raf(time);
+        frame = instance.isScrolling === "smooth" ? requestAnimationFrame(tick) : 0;
+      };
+      const start = () => {
+        if (frame) return;
+        instance.time = performance.now();
+        frame = requestAnimationFrame(tick);
+      };
+      instance.on("virtual-scroll", start);
+      wake.current = start;
+      lenisRef.current = instance;
+      setLenis(instance);
+    }).catch(() => { /* Native scrolling remains available. */ });
     return () => {
-      gsap.ticker.remove(tick);
-      instance.destroy();
+      disposed = true;
+      cancelAnimationFrame(frame);
+      lenisRef.current?.destroy();
       lenisRef.current = null;
-      setLenis(null);
+      wake.current = null;
     };
   }, []);
 
@@ -79,16 +74,19 @@ export function SmoothScrollProvider({
       options?: { offset?: number; duration?: number; immediate?: boolean }
     ) => {
       const l = lenisRef.current;
+      const immediate = options?.immediate ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (l) {
         l.scrollTo(target, {
           offset: options?.offset ?? 0,
           duration: options?.duration ?? 0.75,
-          immediate: options?.immediate ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          immediate,
         });
-      } else if (typeof target === "number") {
-        window.scrollTo({ top: target });
+        if (!immediate) wake.current?.();
       } else {
-        (typeof target === "string" ? document.querySelector(target) : target)?.scrollIntoView();
+        const element = typeof target === "string" ? document.querySelector(target) : target;
+        if (element === null) return;
+        const top = typeof element === "number" ? element : window.scrollY + element.getBoundingClientRect().top;
+        window.scrollTo({ top: top + (options?.offset ?? 0), behavior: immediate ? "auto" : "smooth" });
       }
     },
     []

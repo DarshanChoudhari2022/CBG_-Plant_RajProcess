@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { EquirectangularReflectionMapping, SRGBColorSpace, TextureLoader } from "three";
 import { isLiteDevice } from "@/lib/threeKit";
 import { WorldHorizon } from "./WorldHorizon";
+import { CUTS } from "../farmTimeline";
 
 interface StudioEnvironmentProps {
   shadowBounds?: number;
@@ -39,12 +40,21 @@ interface SkyStop {
   envInt: number;
 }
 
-export function getSolarPhase(dayP: number, elapsedTime: number) {
-  return (dayP * 4.0 + elapsedTime * 0.012 + 0.08) % 1;
+export function getSolarPhase(progress: number) {
+  // Each growing period starts and ends in daylight, including when scrolling backwards.
+  let start = 0.30;
+  for (const cut of CUTS) {
+    if (progress >= start && progress < cut.ps) {
+      const growth = (progress - start) / (cut.ps - start);
+      return 0.32 + 0.50 * Math.sin(Math.PI * growth) ** 2;
+    }
+    start = cut.pe;
+  }
+  return 0.32;
 }
 
-export function getNightFactor(dayP: number, elapsedTime: number) {
-  const phase = getSolarPhase(dayP, elapsedTime);
+export function getNightFactor(dayP: number) {
+  const phase = getSolarPhase(dayP);
   if (phase >= 0.50 && phase <= 0.99) {
     // Turn on as soon as evening/dusk starts getting dark (0.50 -> 0.62) and off at dawn (0.94 -> 0.99)
     const up = THREE.MathUtils.smoothstep(phase, 0.50, 0.62);
@@ -95,10 +105,9 @@ function DayNightController({
   const c1 = useMemo(() => new THREE.Color(), []);
   const c2 = useMemo(() => new THREE.Color(), []);
 
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const dayP = dayProgressRef?.current ?? 0;
-    // As farm days progress (0..1) + gentle real-time drift, cycle through Morning -> Afternoon -> Evening -> Night
-    const phase = getSolarPhase(dayP, clock.getElapsedTime());
+    const phase = getSolarPhase(dayP);
     const { a, b, k } = sampleSky(phase);
 
     if (scene.background instanceof THREE.Color) {

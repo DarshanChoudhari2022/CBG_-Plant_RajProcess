@@ -30,6 +30,39 @@ const slideAcceleration = 9.81 * (Math.sin(TIP_ANGLE) - 0.55 * Math.cos(TIP_ANGL
 const dischargeTime = Math.sqrt(2 * BED_LENGTH / slideAcceleration);
 const cycleSeconds = 20;
 
+// The pit feeds a slow, inclined transfer belt beside the vehicle lane.
+function ReceivingConveyor({ color, labelled }: { color: string; labelled: boolean }) {
+  const parcels = useRef<THREE.InstancedMesh>(null);
+  const matrix = useMemo(() => new THREE.Matrix4(), []);
+  const length = Math.hypot(GRATE - 3.55, 1.6);
+  const slope = -Math.atan2(1.6, GRATE - 3.55);
+  useFrame(({ clock }) => {
+    if (!parcels.current) return;
+    for (let i = 0; i < parcels.current.count; i++) {
+      const fraction = (clock.elapsedTime * 0.16 + i / parcels.current.count) % 1;
+      parcels.current.setMatrixAt(i, matrix.makeTranslation(length * (0.5 - fraction), 0.12, 0));
+    }
+    parcels.current.instanceMatrix.needsUpdate = true;
+  });
+  return <>
+    <mesh position={[GRATE,0.06,0.86]}><boxGeometry args={[1.48,0.14,0.66]} /><meshStandardMaterial color="#b98322" /></mesh>
+    <group position={[(GRATE + 3.55) / 2,0.99,1.37]} rotation={[0,0,slope]}>
+      <mesh><boxGeometry args={[length,0.12,0.56]} /><meshStandardMaterial color="#283735" /></mesh>
+      {[-1,1].map(side => <mesh key={side} position={[0,0.04,side*0.30]}>
+        <boxGeometry args={[length,0.17,0.055]} /><meshStandardMaterial color="#ae862e" metalness={0.4} roughness={0.55} />
+      </mesh>)}
+      <instancedMesh ref={parcels} args={[undefined, undefined, 7]} frustumCulled={false}>
+        <dodecahedronGeometry args={[0.15,0]} /><meshStandardMaterial color={color} roughness={0.92} />
+      </instancedMesh>
+    </group>
+    <mesh position={[3.55,0.78,1.37]} rotation={[0,Math.PI/4,0]}>
+      <cylinderGeometry args={[0.66,0.32,1.4,4,1,true]} /><meshStandardMaterial color="#899c98" side={THREE.DoubleSide} />
+    </mesh>
+    {labelled && <SceneLabel position={[GRATE,0.65,0]} className="f3lab receptionTag" text="Tip here · Receiving pit" />}
+    {labelled && <SceneLabel position={[5.2,2.15,1.37]} className="f3lab receptionTag" text="Conveyor → Feed preparation" />}
+  </>;
+}
+
 function FeedHeap({ k }: { k: string }) {
   const leaves = useMemo(() => k === "napier" ? napierClumpGeometry() : undefined, [k]);
   const straw = useMemo(() => k === "paddy" ? strawSurface() : undefined, [k]);
@@ -339,7 +372,7 @@ export function FeedsWorld({
       const s = stations[fSel];
       const a = s.a + 0.38;
       tP.current.set(Math.cos(a) * (RS + 10), 8.5, Math.sin(a) * (RS + 10));
-      tL.current.set(s.ca * RS * 0.8, 1.2, s.sa * RS * 0.8);
+      tL.current.set(s.ca * 8, 1.2, s.sa * 8);
     } else {
       const aspect = state.size.width / Math.max(1, state.size.height);
       const rr = 31 * Math.max(1, 1.5 / Math.max(0.3, aspect));
@@ -585,6 +618,7 @@ export function FeedsWorld({
             </group>
 
             {/* Road */}
+            <group rotation={[0,-s.a,0]}><ReceivingConveyor color={s.c} labelled={i === (fSel < 0 ? 0 : fSel)} /></group>
             <group position={[s.ca * GRATE, 0.04, s.sa * GRATE]} rotation={[0,-s.a,0]}>
               <mesh><boxGeometry args={[1.8, 0.04, 1.3]} /><meshStandardMaterial color="#1e2828" /></mesh>
               {Array.from({ length: 9 }, (_, bar) => <mesh key={bar} position={[(bar-4)*0.2,0.03,0]}>

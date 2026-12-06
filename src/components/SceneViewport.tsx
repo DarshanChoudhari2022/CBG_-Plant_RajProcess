@@ -3,32 +3,41 @@
 import { isLiteDevice } from "@/lib/sceneMath";
 import { lazy, Suspense, useEffect, useState, type ComponentProps } from "react";
 import type { Canvas } from "@react-three/fiber";
+import { SceneErrorBoundary } from "./SceneErrorBoundary";
+import type { useSceneAccess } from "@/lib/useSceneAccess";
 
 const SceneCanvas = lazy(() => import("./r3f/SceneCanvas"));
 
-export function SceneViewport({ visited, preload, preview, distantTractor = false, ...props }: ComponentProps<typeof Canvas> & {
-  visited: boolean;
+export function SceneViewport({ access, preload, preview, previewAlt, priorityPreview = false, distantTractor = false, fallbackImageOnly = false, ...props }: ComponentProps<typeof Canvas> & {
+  access: ReturnType<typeof useSceneAccess>;
   preview: string;
+  previewAlt: string;
+  priorityPreview?: boolean;
   distantTractor?: boolean;
+  fallbackImageOnly?: boolean;
   preload: () => Promise<unknown>;
 }) {
   const [ready, setReady] = useState(false);
+  const live = access.mode === "live";
 
   useEffect(() => {
-    if (visited) void preload().catch(() => {
-      // React.lazy reports a failed import through the page's error boundary.
-    });
-  }, [visited, preload]);
+    if (!live) return;
+    void preload().catch(access.unavailable);
+    return () => setReady(false);
+  }, [live, preload, access.unavailable]);
 
   return <>
-    {visited && <link rel="preload" as="fetch" crossOrigin="anonymous" href={`/models/tractor/farm-${distantTractor || isLiteDevice() ? 1 : 0}.glb`} />}
-    {visited && <Suspense fallback={null}>
-      <SceneCanvas {...props} onReady={() => setReady(true)} />
-    </Suspense>}
-    {!ready && <>
+    {live && <link rel="preload" as="fetch" crossOrigin="anonymous" href={`/models/tractor/farm-${distantTractor || isLiteDevice() ? 1 : 0}.glb`} />}
+    {live && <SceneErrorBoundary onFailure={access.unavailable}><Suspense fallback={null}>
+      <SceneCanvas {...props} onReady={() => setReady(true)} onSustainedSlowFrames={access.preferPreview} />
+    </Suspense></SceneErrorBoundary>}
+    {(!live || !ready) && <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="scenePreview" src={preview} alt="" loading="lazy" decoding="async" />
-      <span className="sceneLoading" role="status">Loading 3D view…</span>
+      {(!fallbackImageOnly || access.mode === "preview" || access.mode === "unavailable") && <img className="scenePreview" src={preview} alt={previewAlt}
+        loading={priorityPreview ? "eager" : "lazy"}
+        fetchPriority={priorityPreview ? "high" : "auto"} decoding="async" />}
+      {live && <span className="sceneLoading" role="status">Loading 3D view…</span>}
+      {access.mode === "unavailable" && <span className="sceneLoading">Illustrated view</span>}
     </>}
   </>;
 }

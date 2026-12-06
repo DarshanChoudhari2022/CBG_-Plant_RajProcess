@@ -26,24 +26,46 @@ export function Marquee() {
     const reduce = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
-    if (reduce) return;
+    const track = trackRef.current;
+    if (reduce || !track) return;
 
     let rafId = 0;
+    let visible = true;
+    let repeatWidth = track.scrollWidth / 2;
     const start = performance.now();
 
     const tick = (now: number) => {
-      const track = trackRef.current;
-      if (track && track.scrollWidth > 0) {
+      if (repeatWidth > 0) {
         const elapsed = (now - start) / 1000;
         const y = getScrollY();
-        const offset = (y * 0.5 + elapsed * 28) % (track.scrollWidth / 2);
+        const offset = (y * 0.5 + elapsed * 28) % repeatWidth;
         track.style.transform = `translateX(${-offset}px)`;
       }
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    function refresh() {
+      cancelAnimationFrame(rafId);
+      if (visible && !document.hidden) rafId = requestAnimationFrame(tick);
+    }
+    const visibility = typeof IntersectionObserver === "function" ? new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      refresh();
+    }) : null;
+    const measure = () => { repeatWidth = track!.scrollWidth / 2; };
+    const resize = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    visibility?.observe(track.parentElement ?? track);
+    resize?.observe(track);
+    window.addEventListener("resize", measure);
+    document.addEventListener("visibilitychange", refresh);
+    refresh();
+    return () => {
+      cancelAnimationFrame(rafId);
+      visibility?.disconnect();
+      resize?.disconnect();
+      window.removeEventListener("resize", measure);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [getScrollY]);
 
   return (

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useSmoothScroll } from "./SmoothScrollProvider";
 
-export function InspectionToggle({ active, onChange, compact: alwaysCompact = false }: {
+export function InspectionToggle({ active, onChange, available = true, compact: alwaysCompact = false }: {
+  available?: boolean;
   active: boolean;
   onChange: (value: boolean) => void;
   compact?: boolean;
@@ -198,6 +199,7 @@ export function InspectionToggle({ active, onChange, compact: alwaysCompact = fa
       <div className="inspectionRow">
         <button
           ref={button}
+          disabled={!available}
           type="button"
           className={active ? "isActive" : undefined}
           aria-pressed={active}

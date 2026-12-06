@@ -1,78 +1,19 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useSmoothScroll } from "./SmoothScrollProvider";
 
-gsap.registerPlugin(ScrollTrigger);
-
 export function Hero() {
-  const heroRef = useRef<HTMLElement>(null);
-  const l1Ref = useRef<HTMLSpanElement>(null);
-  const l2Ref = useRef<HTMLSpanElement>(null);
-  const portraitRef = useRef<HTMLElement>(null);
   const { scrollTo } = useSmoothScroll();
 
-  useEffect(() => {
-    const hero = heroRef.current;
-    if (!hero) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
-
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ defaults: { ease: "power3.out", duration: 0.7 } });
-      tl.from([l1Ref.current, l2Ref.current], { y: 24, opacity: 0, stagger: 0.1 })
-        .from(".lede", { y: 14, opacity: 0, duration: 0.5 }, "-=0.35")
-        .from(portraitRef.current, { scale: 0.96, opacity: 0, duration: 0.75 }, "-=0.5")
-        .from(".offer > *", { y: 14, opacity: 0, stagger: 0.06, duration: 0.5 }, "-=0.5")
-        .from(".cue", { y: 10, opacity: 0, duration: 0.4 }, "-=0.3");
-
-      // GPU-accelerated GSAP ScrollTrigger parallax
-      gsap.to(l1Ref.current, {
-        x: -16,
-        ease: "none",
-        scrollTrigger: {
-          trigger: hero,
-          start: "top top",
-          end: "bottom top",
-          scrub: 0.35,
-        },
-      });
-      gsap.to(l2Ref.current, {
-        x: 16,
-        ease: "none",
-        scrollTrigger: {
-          trigger: hero,
-          start: "top top",
-          end: "bottom top",
-          scrub: 0.35,
-        },
-      });
-      gsap.to(portraitRef.current, {
-        y: 28,
-        ease: "none",
-        scrollTrigger: {
-          trigger: hero,
-          start: "top top",
-          end: "bottom top",
-          scrub: 0.4,
-        },
-      });
-    }, hero);
-
-    return () => ctx.revert();
-  }, []);
-
   return (
-    <header className="hero" ref={heroRef}>
+    <header className="hero">
       <div className="heroCopy">
         <h1>
-          <span className="l l1" ref={l1Ref}>
+          <span className="l l1">
             Grown in fields.
           </span>
-          <span className="l l2" ref={l2Ref}>
+          <span className="l l2">
             Fuelling India.
           </span>
         </h1>
@@ -92,13 +33,13 @@ export function Hero() {
           <span className="cue">Scroll to grow the crop, then run the plant</span>
         </div>
       </div>
-      <figure className="plantPortrait" ref={portraitRef}>
+      <figure className="plantPortrait">
         <Image
           src="/images/cbg-plant-photo.jpg"
           alt="Compressed biogas plant and process equipment"
           fill
           sizes="(max-width: 860px) 100vw, 48vw"
-          priority
+          preload
         />
         <figcaption><span>Raj Clean Energy · Satara</span><strong>12 TPD CBG plant</strong></figcaption>
       </figure>

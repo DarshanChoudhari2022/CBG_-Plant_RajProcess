@@ -26,12 +26,12 @@ export default function HomePage() {
       <FeedsSection />
       <FarmScene />
       <PlantScene />
+      <InstallationsMap />
       <TechSection />
       <FeedstockPlanner />
       <LandCalculator />
       <CredentialsSection />
       <HaritvamSection />
-      <InstallationsMap />
       <ServicesSection />
       <ContactCta />
       <Footer />

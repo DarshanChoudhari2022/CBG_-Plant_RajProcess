@@ -5,9 +5,10 @@ import { SceneViewport } from "./SceneViewport";
 import { InspectionToggle } from "./InspectionToggle";
 import { useSceneVisibility } from "@/lib/useSceneVisibility";
 import { clamp, isLiteDevice, lerp, ss } from "@/lib/sceneMath";
-import { animateHudPop } from "@/lib/anime3d";
+import { animateHudPop, watchSceneProgress } from "@/lib/sceneProgress";
 import { useSmoothScroll } from "./SmoothScrollProvider";
 import { B } from "./plantTimeline";
+import { useSceneAccess } from "@/lib/useSceneAccess";
 
 const loadWorld = () => import("./PlantWorld");
 const PlantWorld = lazy(() => loadWorld().then(module => ({ default: module.PlantWorld })));
@@ -20,7 +21,7 @@ const GUIDE = [
   ["How does the fuel reach vehicles?", "Follow the filled cylinders to the station, where a dispenser supplies the fuel to vehicles.", "Compressed gas → station"],
   ["What stays behind in the digester?", "Return to the tank. Its remaining slurry flows to a separator that produces solid and liquid manure.", "Digestate → solid and liquid manure"],
   ["Where does the manure go?", "Solid manure goes onto the soil. Liquid manure feeds the crop that will supply the plant again.", "Manure → field"],
-  ["What does the whole plant deliver?", "Trace both routes from the digester. One carries fuel to vehicles. The other returns nutrients to the land.", "Feedstock → fuel and fertiliser"],
+  ["One plant. Fuel and fertiliser.", "Designed, fabricated and commissioned by Raj Process from its own units in Pune and Satara. Installations span India, Brazil, Africa and Southeast Asia.", "Full plant · Feedstock → fuel and fertiliser"],
 ];
 const UNITS = [
   "Feed lines · mixing and feeding tanks",
@@ -37,8 +38,13 @@ const STAGE_NAMES = ["Feed preparation", "Digestion", "Gas upgrading", "Compress
 const STAGE_EQUIPMENT = [
   ["loader", "pmfeed", "grinder", "straw", "mixtank", "feedtank"], ["pd"],
   ["abs", "scrub", "gc", "xv", "scada"], ["comp", "gauge", "casc"], ["casc", "station"],
-  ["sep", "fom", "lfom"], ["field", "lfom", "fom"], ["pd", "casc", "field"],
+  ["sep", "fom", "lfom"], ["field", "lfom", "fom"], ["mixtank", "pd", "scrub", "scada", "comp", "sep", "field", "station"],
 ];
+// Anchor points measured on the supplied full-plant view.
+const overviewPins = [
+  ["mixtank", 34.3, 33.3], ["pd", 50.5, 26], ["scrub", 68.1, 26.2],
+  ["scada", 77.5, 27.9], ["comp", 75.1, 37.1], ["sep", 57.4, 43.1], ["field", 61.8, 57.9],
+] as const;
 const EQUIPMENT_LABELS: Record<string, string> = {
   loader: "Front loader", pmfeed: "Press mud feed line", grinder: "Napier grinder",
   straw: "Paddy straw line", mixtank: "Mixing tanks", feedtank: "Feeding tank",
@@ -136,11 +142,11 @@ const INFO: Record<string, [string, string]> = {
 
 export function PlantScene() {
   const secRef = useRef<HTMLElement>(null);
-  const { visible, visited } = useSceneVisibility(secRef);
+  const { visible, visited } = useSceneVisibility(secRef, 720);
+  const access = useSceneAccess(visited);
   const [inspecting, setInspecting] = useState(false);
   const markerRefs = useRef(new Map<string, HTMLButtonElement>());
   const guideBody = useRef<HTMLDivElement>(null);
-  const equipmentIndex = useRef<HTMLDetailsElement>(null);
   const hideButton = useRef<HTMLButtonElement>(null);
   const showButton = useRef<HTMLButtonElement>(null);
   const ch4Ref = useRef<HTMLSpanElement>(null);
@@ -150,6 +156,10 @@ export function PlantScene() {
   const [curStage, setCurStage] = useState(0);
   const [digType, setDigType] = useState<"cstr" | "pfr">("cstr");
   const [gasType, setGasType] = useState<"ms" | "mb">("ms");
+  const illustratedOverview = curStage === 7 && (access.mode === "preview" || access.mode === "unavailable") && digType === "cstr" && gasType === "ms";
+  const digesterSuffix = (curStage === 1 || curStage === 7) && digType === "pfr" ? "-pfr" : "";
+  const upgradingSuffix = (curStage === 2 || curStage === 7) && gasType === "mb" ? "-mb" : "";
+  const stagePreview = `/images/tour/scene-${curStage + 1}${digesterSuffix}${upgradingSuffix}.webp`;
   const equipmentIds = STAGE_EQUIPMENT[curStage].map(id =>
     id === "pd" && digType === "pfr" ? "pfr" :
     id === "scrub" && gasType === "mb" ? "memb" : id
@@ -159,13 +169,7 @@ export function PlantScene() {
   const curStageRef = useRef(-1);
   const { scrollTo } = useSmoothScroll();
 
-  useEffect(() => {
-    const roomy = window.matchMedia("(min-width: 861px) and (min-height: 620px)");
-    const resize = () => { if (equipmentIndex.current) equipmentIndex.current.open = roomy.matches; };
-    resize();
-    roomy.addEventListener("change", resize);
-    return () => roomy.removeEventListener("change", resize);
-  }, []);
+
 
   const toggleGuide = (open: boolean) => {
     setGuideOpen(open);
@@ -175,7 +179,7 @@ export function PlantScene() {
   useEffect(() => {
     if (guideBody.current) {
       guideBody.current.scrollTop = 0;
-      animateHudPop(guideBody.current.querySelector(".plantIntro"));
+      animateHudPop(guideBody.current.querySelector(".panel.on"));
     }
   }, [curStage, selected, guideOpen]);
 
@@ -188,26 +192,7 @@ export function PlantScene() {
   useEffect(() => {
     const sec = secRef.current;
     if (!sec || !visible) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const bounds = sec.getBoundingClientRect();
-    pSRef.current = clamp(-bounds.top / Math.max(1, bounds.height - window.innerHeight));
-    let lastNow = performance.now();
-    let rafId = 0;
-    let lastRenderedProgress = -1;
-
-    const frame = (now: number) => {
-      rafId = requestAnimationFrame(frame);
-      const dt = Math.min(0.05, (now - lastNow) / 1000);
-      lastNow = now;
-
-      const r = sec.getBoundingClientRect();
-      const target = clamp(-r.top / Math.max(1, r.height - window.innerHeight));
-      pSRef.current += (target - pSRef.current) * (reduce ? 1 : Math.min(1, dt * 4));
-      if (Math.abs(target - pSRef.current) < 0.000001) pSRef.current = target;
-      const pS = pSRef.current;
-      if (pS === lastRenderedProgress) return;
-      lastRenderedProgress = pS;
-
+    return watchSceneProgress(sec, pSRef, (pS) => {
       let st = B.findIndex((b, i) => i < 8 && pS < B[i + 1]);
       if (st < 0) st = 7;
       if (st !== curStageRef.current) {
@@ -218,20 +203,15 @@ export function PlantScene() {
 
       const u = ss(clamp((pS - 0.27) / 0.09));
       const bar = ss(clamp((pS - 0.385) / 0.09));
-      if (ch4Ref.current) {
-        ch4Ref.current.textContent =
-          (u >= 0.999 ? ">98" : lerp(55, 98.4, u).toFixed(1)) + "%";
+      const methane = (u >= 0.999 ? ">98" : lerp(55, 98.4, u).toFixed(1)) + "%";
+      if (ch4Ref.current && ch4Ref.current.textContent !== methane) {
+        ch4Ref.current.textContent = methane;
       }
-      if (barRef.current) {
-        barRef.current.textContent = String(Math.round(250 * bar));
+      const pressure = String(Math.round(250 * bar));
+      if (barRef.current && barRef.current.textContent !== pressure) {
+        barRef.current.textContent = pressure;
       }
-    };
-
-    rafId = requestAnimationFrame(frame);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-    };
+    });
   }, [visible]);
 
   const jumpTo = (i: number) => {
@@ -271,46 +251,12 @@ export function PlantScene() {
       >
         <div className="stage plantStage" data-guide={guideOpen ? "open" : "closed"}>
           <aside className="plantGuide" aria-label="Plant process guide" hidden={!guideOpen}>
-            <header className="plantGuideHead">
-              <label htmlFor="plant-step">Plant walkthrough</label>
+            <div className="plantGuideBody" ref={guideBody}>
               <button type="button" ref={hideButton} className="guideClose" aria-label="Hide process guide" onClick={() => toggleGuide(false)}>−</button>
-              <select id="plant-step" aria-label="Jump to a process stage" value={curStage} onChange={event => jumpTo(Number(event.target.value))}>
-                {STAGE_NAMES.map((name, i) => <option key={name} value={i}>{String(i + 1).padStart(2, "0")} · {name}</option>)}
-              </select>
-              <div className="plantProgress" aria-hidden="true">
-                {STAGE_NAMES.map((name, i) => <i key={name} data-done={i <= curStage} />)}
-              </div>
-            </header>
-            <div className="plantGuideBody" ref={guideBody} data-lenis-prevent>
-              <div className="plantIntro" aria-live="polite">
-                <span className="guideRoute" data-stream={curStage < 2 ? "slurry" : curStage < 5 ? "gas" : curStage < 7 ? "digestate" : "all"}>{GUIDE[curStage][2]}</span>
-                <h2>{selected ? INFO[selected][0] : GUIDE[curStage][0]}</h2>
-                <p>{selected ? INFO[selected][1] : GUIDE[curStage][1]}</p>
-                {selected && <button className="returnStep" type="button" onClick={() => setEquipment("")}>← Stage explanation</button>}
-              </div>
-              {curStage === 1 && <label className="plantField">Digester type
-                <select value={digType} onChange={event => { setEquipment(""); setDigType(event.target.value as typeof digType); }}>
-                  <option value="cstr">CSTR · patented</option>
-                  <option value="pfr">Plug flow · option</option>
-                </select>
-              </label>}
-              {curStage === 2 && <label className="plantField">Gas upgrading system
-                <select value={gasType} onChange={event => { setEquipment(""); setGasType(event.target.value as typeof gasType); }}>
-                  <option value="ms">METHASCRUB™ water scrubbing</option>
-                  <option value="mb">METHARANE™ membrane</option>
-                </select>
-              </label>}
-              <details className="plantIndex" ref={equipmentIndex}>
-                <summary>Equipment in this view</summary>
-                <ol>{equipmentIds.map((id, i) => (
-                  <li key={id}><button type="button" aria-pressed={selected === id} onClick={() => inspectEquipment(id)}>
-                    <span>{String(i + 1).padStart(2, "0")}</span>{EQUIPMENT_LABELS[id]}
-                  </button></li>
-                ))}</ol>
-              </details>
-              <details key={curStage} className="plantDetails">
-                <summary>Equipment and process details</summary>
-                <p className="plantEquipmentTitle">{UNITS[curStage]}</p>
+              {selected && <div className="plantSelection" aria-live="polite">
+                <h3>{INFO[selected][0]}</h3><p>{INFO[selected][1]}</p>
+                <button className="returnStep" type="button" onClick={() => setEquipment("")}>← Stage explanation</button>
+              </div>}
             <div className="panels">
               <article className={`panel${curStage === 0 ? " on" : ""}`}>
                 <div className="step">
@@ -341,6 +287,11 @@ export function PlantScene() {
                 <div className="step">
                   <em>02</em>Digestion
                 </div>
+                {digType === "pfr" ? <>
+                  <h2>Plug flow for dry, fibrous feed.</h2>
+                  <p>{INFO.pfr[1]}</p>
+                  <div className="chips"><span>Dry digestion</span><span>4 transverse paddle agitators</span></div>
+                </> : <>
                 <h2>A central agitator, plus four side mixers.</h2>
                 <p>
                   A patented <b>CSTR biodigester</b> (Raj MudX) with a fixed
@@ -356,6 +307,7 @@ export function PlantScene() {
                   <span>4 submersible mixers</span>
                   <span>Mesophilic</span>
                 </div>
+                </>}
               </article>
 
               <article className={`panel${curStage === 2 ? " on" : ""}`}>
@@ -481,35 +433,55 @@ export function PlantScene() {
               </article>
             </div>
 
+              <details key={curStage} className="plantIndex">
+                <summary>Equipment and process details</summary>
+                <div className="plantIntro"><h3>{GUIDE[curStage][0]}</h3><p>{GUIDE[curStage][1]}</p></div>
+                <p>{UNITS[curStage]} · {GUIDE[curStage][2]}</p>
+                <ol>{equipmentIds.map((id, i) => <li key={id}><button type="button" aria-pressed={selected === id} onClick={() => inspectEquipment(id)}><span>{i + 1}</span>{EQUIPMENT_LABELS[id]}</button></li>)}</ol>
               </details>
             </div>
+            <nav className="plantRail" aria-label="Process stages">
+              {["Feed", "Digest", "Upgrade", "Compress", "Dispatch", "Manure", "Field", "Plant"].map((name, i) =>
+                <button type="button" key={name} aria-current={i === curStage ? "step" : undefined} aria-label={STAGE_NAMES[i]} data-done={i <= curStage} onClick={() => jumpTo(i)}>{name}</button>)}
+            </nav>
             <nav className="plantNav" aria-label="Process stage navigation">
               <button type="button" disabled={!curStage} onClick={() => jumpTo(curStage - 1)}>← Previous</button>
-              <span>{curStage + 1} of {STAGE_NAMES.length}</span>
+              <select id="plant-step" aria-label="Jump to a process stage" value={curStage} onChange={e => jumpTo(Number(e.target.value))}>
+                {STAGE_NAMES.map((name, i) => <option key={name} value={i}>{i + 1} · {name}</option>)}
+              </select>
               <button type="button" disabled={curStage === STAGE_NAMES.length - 1} onClick={() => jumpTo(curStage + 1)}>Next →</button>
             </nav>
           </aside>
           <div className="plantFrame">
-            <div className="plantViewport" data-lenis-prevent={inspecting || undefined}>
-            <SceneViewport preview="/images/scene-preview.webp" visited={visited} preload={loadWorld}
-              frameloop={visible ? "always" : "demand"}
+            <div className="plantViewport" data-lenis-prevent={inspecting && access.mode === "live" || undefined}>
+            <SceneViewport preview={stagePreview} previewAlt={STAGE_NAMES[curStage]} access={access} preload={loadWorld}
+              fallbackImageOnly distantTractor frameloop={visible ? "always" : "demand"}
               shadows
               dpr={[1, dprMax]}
               camera={{ position: [-27, 17, 26], fov: 40, near: 0.3, far: 700 }}
               gl={{ antialias: true, powerPreference: "high-performance" }}
               style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
             >
-              {visited && <PlantWorld
+              <PlantWorld
                 inspecting={inspecting}
                 pSRef={pSRef}
                 digType={digType}
                 gasType={gasType}
                 markerRefs={markerRefs}
-                showNapierReturn={curStage === 6 || curStage === 7}
-              />}
+                stage={curStage}
+              />
             </SceneViewport>
 
-            {equipmentIds.map((id, i) => (
+            {illustratedOverview && <div className="originalOverview">
+              <div className="overviewPlate">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/images/tour/scene-8.webp" width={1080} height={679} alt="Raj Process full plant with feed lines, digester, upgrading, control room, compression, manure separation and the Napier field" />
+                {overviewPins.map(([id, x, y]) => <button key={id} type="button" className="overviewPin"
+                  style={{ left: x + "%", top: y + "%" }} onClick={() => inspectEquipment(id)}
+                  title={EQUIPMENT_LABELS[id]} aria-label={`Inspect ${EQUIPMENT_LABELS[id]}`}>i</button>)}
+              </div>
+            </div>}
+            {access.mode === "live" && equipmentIds.map((id, i) => (
               <button key={id} type="button" className="plantMarker" title={INFO[id][0]}
                 aria-label={`Inspect ${INFO[id][0]}`} aria-pressed={selected === id}
                 ref={node => {
@@ -519,12 +491,30 @@ export function PlantScene() {
                 onClick={() => inspectEquipment(id)}>{String(i + 1).padStart(2, "0")}</button>
             ))}
             </div>
-            <InspectionToggle compact active={inspecting} onChange={setInspecting} />
+            <InspectionToggle compact active={inspecting && access.mode === "live"} available={access.mode !== "unavailable"} onChange={next => { if (next) access.load(); setInspecting(next); }} />
             {!guideOpen && <button type="button" ref={showButton} className="showPlantGuide" onClick={() => toggleGuide(true)}>Process guide · {curStage + 1} / 8</button>}
+            <div className="plantChoices">
+              <label>Digester<select value={digType} onChange={e => setDigType(e.target.value as typeof digType)}>
+                <option value="cstr">CSTR · patented</option><option value="pfr">Plug flow · option</option>
+              </select></label>
+              <label>Gas upgrading<select value={gasType} onChange={e => setGasType(e.target.value as typeof gasType)}>
+                <option value="ms">METHASCRUB™ water scrubbing</option><option value="mb">METHARANE™ membrane</option>
+              </select></label>
+              <div role="group" aria-label="Digester type"><span>Digester</span>
+                <button type="button" aria-pressed={digType === "cstr"} onClick={() => setDigType("cstr")}>CSTR · patented</button>
+                <button type="button" aria-pressed={digType === "pfr"} onClick={() => setDigType("pfr")}>Plug flow · option</button>
+              </div>
+              <div role="group" aria-label="Gas upgrading system"><span>Gas upgrading</span>
+                <button type="button" aria-pressed={gasType === "ms"} onClick={() => setGasType("ms")}>METHASCRUB™ water scrubbing</button>
+                <button type="button" aria-pressed={gasType === "mb"} onClick={() => setGasType("mb")}>METHARANE™ membrane</button>
+              </div>
+            </div>
+            <div className="plantSheet">Sheet {curStage + 1} / 8<br />{UNITS[curStage]}</div>
             <div className="gob">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 className="gobImg"
+                loading="lazy"
                 src="/images/gobardhan.webp"
                 alt="GOBARdhan"
                 width={311}

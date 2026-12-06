@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { createTerrainPBR } from "./pbrTextures";
 
 const PI = Math.PI;
@@ -13,6 +14,46 @@ function shadow<T extends THREE.Object3D>(obj: T): T {
   obj.castShadow = true;
   obj.receiveShadow = true;
   return obj;
+}
+
+// These fittings are rigid within their assembly. Submit one mesh per material
+// and shadow setting while keeping the assembly's transform and visibility.
+export function batchRigidFittings(group: THREE.Group, moving?: Set<THREE.Object3D>) {
+  group.updateWorldMatrix(true, true);
+  const buckets = new Map<string, { anchor: THREE.Object3D; parts: THREE.Mesh[] }>();
+  const position = new THREE.Vector3();
+  function collect(part: THREE.Object3D, anchor: THREE.Object3D) {
+    if (moving?.has(part) || !part.visible) anchor = part;
+    if (part !== anchor && part instanceof THREE.Mesh && !(part instanceof THREE.InstancedMesh)
+      && !part.children.length && !Array.isArray(part.material) && !part.material.transparent) {
+      // Keep independently animated assemblies intact and retain spatial culling on the site.
+      position.setFromMatrixPosition(part.matrixWorld);
+      const cell = moving ? Math.floor(position.x / 14) + "," + Math.floor(position.z / 14) : "";
+      const geometry = part.geometry;
+      const key = [anchor.id, cell, part.material.id, part.castShadow, part.receiveShadow,
+        Boolean(geometry.index), Object.keys(geometry.attributes).sort().join(",")].join("/");
+      const bucket = buckets.get(key);
+      if (bucket) bucket.parts.push(part);
+      else buckets.set(key, { anchor, parts: [part] });
+    }
+    for (const child of part.children) collect(child, anchor);
+  }
+  collect(group, group);
+  const local = new THREE.Matrix4();
+  for (const { anchor, parts } of buckets.values()) {
+    if (parts.length < 2) continue;
+    const inverse = anchor.matrixWorld.clone().invert();
+    const shapes = parts.map(part => part.geometry.clone().applyMatrix4(local.multiplyMatrices(inverse, part.matrixWorld)));
+    const geometry = mergeGeometries(shapes);
+    if (!geometry) continue;
+    const first = parts[0];
+    const mesh = new THREE.Mesh(geometry, first.material);
+    mesh.castShadow = first.castShadow;
+    mesh.receiveShadow = first.receiveShadow;
+    parts.forEach(part => part.removeFromParent());
+    anchor.add(mesh);
+  }
+  return group;
 }
 
 export function getBrushedSteelMaterial(): THREE.MeshStandardMaterial {
@@ -229,7 +270,7 @@ export function addCagedLadder(
     g.add(strap);
   }
 
-  return g;
+  return batchRigidFittings(g);
 }
 
 /**
@@ -284,7 +325,7 @@ export function addCatwalkAndHandrails(
     }
   }
 
-  return g;
+  return batchRigidFittings(g);
 }
 
 /**
@@ -334,7 +375,7 @@ export function addBoltedManway(
   hinge.position.set(0.48, 0, 0.18);
   g.add(hinge);
 
-  return g;
+  return batchRigidFittings(g);
 }
 
 /**
@@ -604,7 +645,7 @@ export function addSolarRoofArray(
     }
   }
 
-  return g;
+  return batchRigidFittings(g);
 }
 
 /**

@@ -53,6 +53,7 @@ export function CredentialsSection() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               className="rceLogo"
+              loading="lazy"
               src="/images/rce-logo.webp"
               alt="Raj Clean Energy"
               width={1024}

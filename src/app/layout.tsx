@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Carlito, IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
+import { Carlito } from "next/font/google";
 import Script from "next/script";
 import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import "./globals.css";
@@ -11,20 +11,7 @@ const carlito = Carlito({
   style: ["normal", "italic"],
   subsets: ["latin"],
   variable: "--font-carlito",
-  display: "swap",
-});
-
-const spaceGrotesk = Space_Grotesk({
-  weight: ["500", "700"],
-  subsets: ["latin"],
-  variable: "--font-space-grotesk",
-  display: "swap",
-});
-
-const ibmPlex = IBM_Plex_Sans({
-  weight: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-  variable: "--font-ibm-plex",
+  preload: false,
   display: "swap",
 });
 
@@ -83,7 +70,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${carlito.variable} ${spaceGrotesk.variable} ${ibmPlex.variable}`}
+      className={carlito.variable}
     >
       <body>
         <Script id="gtm-init" strategy="afterInteractive">
