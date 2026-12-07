@@ -9,10 +9,18 @@ export function useInspectionCamera(inspecting: boolean) {
   const { camera, gl } = useThree();
   const orbit = useRef<OrbitControls | null>(null);
   const pivot = useRef(new Vector3());
+  const entrance = useRef({ elapsed: 0, last: 0 });
+  const motion = useRef<MediaQueryList | null>(null);
   const returning = useRef({ start: -Infinity, from: new Spherical(), to: new Spherical(), offset: new Vector3() });
 
   useEffect(() => {
+    motion.current = window.matchMedia("(prefers-reduced-motion: reduce)");
+  }, []);
+
+  useEffect(() => {
     if (!inspecting) return;
+    const transition = returning.current;
+    const shot = entrance.current;
     const canvas = gl.domElement;
     const controls = new OrbitControls(camera, canvas);
     controls.target.copy(pivot.current);
@@ -27,7 +35,7 @@ export function useInspectionCamera(inspecting: boolean) {
     controls.maxDistance = Math.min(72, camera.position.distanceTo(controls.target) * 2.2);
     controls.update();
     orbit.current = controls;
-    canvas.tabIndex = 0;
+    canvas.setAttribute("tabindex", "0");
     canvas.setAttribute("aria-label", "360 degree view. Drag or use arrow keys to choose your viewing angle. Escape returns to guided view.");
     canvas.focus({ preventScroll: true });
     const turn = (event: KeyboardEvent) => {
@@ -43,7 +51,7 @@ export function useInspectionCamera(inspecting: boolean) {
     };
     canvas.addEventListener("keydown", turn);
     return () => {
-      const transition = returning.current;
+      shot.elapsed = 8;
       transition.from.setFromVector3(transition.offset.copy(camera.position).sub(controls.target));
       transition.start = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? -Infinity : performance.now();
       controls.dispose();
@@ -56,13 +64,17 @@ export function useInspectionCamera(inspecting: boolean) {
 
   return useCallback((position: Vector3, target: Vector3) => {
     pivot.current.copy(target);
+    const now = performance.now();
+    const shot = entrance.current;
+    const delta = shot.last ? Math.min(0.05, (now - shot.last) / 1000) : 0;
+    shot.last = now;
     if (orbit.current) {
       orbit.current.target.lerp(target, 0.08);
       orbit.current.autoRotate = false;
       orbit.current.update();
     } else {
       const transition = returning.current;
-      const t = Math.min(1, (performance.now() - transition.start) / 850);
+      const t = Math.min(1, (now - transition.start) / 850);
       if (t < 1) {
         const u = t * t * (3 - 2 * t);
         const { from, to, offset } = transition;
@@ -73,7 +85,11 @@ export function useInspectionCamera(inspecting: boolean) {
           from.theta + Math.atan2(Math.sin(delta), Math.cos(delta)) * u);
         camera.position.copy(target).add(offset.setFromSpherical(to));
       } else {
-        camera.position.copy(position);
+        // Ease from a slightly wider lens position into the authored framing.
+        shot.elapsed = Math.min(8, shot.elapsed + delta);
+        const u = motion.current?.matches ? 1 : shot.elapsed / 8;
+        const distance = 1 + 0.047 * (1 - u * u * (3 - 2 * u));
+        camera.position.copy(position).sub(target).multiplyScalar(distance).add(target);
       }
       camera.lookAt(target);
     }

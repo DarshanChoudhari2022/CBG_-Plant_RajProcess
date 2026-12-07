@@ -1347,6 +1347,20 @@ export function PlantWorld({
     needle.position.set(17.4, 2.7, 3.86);
     root.add(needle);
     box(0.045, 0.38, 0.025, "#c9372c", 0, 0.16, 0, needle);
+    const glazing = new THREE.MeshStandardMaterial({
+      color: "#bad0d3", roughness: 0.08, metalness: 0, envMapIntensity: 1.4,
+      transparent: true, opacity: 0.39, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.49, 28, 8, 0, PI * 2, 0, PI / 2), glazing.clone());
+    lens.name = "Pressure gauge glass";
+    lens.material.opacity = 0.16;
+    lens.rotation.x = PI / 2;
+    lens.scale.y = 0.075;
+    lens.position.set(17.4, 2.7, 3.89);
+    root.add(lens);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.497, 0.034, 6, 32), mat("#9aa5a8"));
+    bezel.position.copy(lens.position);
+    root.add(bezel);
 
     const NC = 4;
     const TK = new THREE.Group();
@@ -1355,12 +1369,41 @@ export function PlantWorld({
     box(8.6, 0.25, 2.2, C.ink, -0.5, 1.0, 0, TK);
     box(3.6, 0.35, 1.6, C.ink, 4.9, 0.85, 0, TK);
     const CABC = "#c4471f";
-    box(1.9, 2.0, 2.2, CABC, 4.75, 2.05, 0, TK);
+    box(1.9, 1.02, 2.2, CABC, 4.75, 1.56, 0, TK);
+    box(1.74, 0.12, 2.22, CABC, 4.63, 3.02, 0, TK);
+    box(0.10, 0.97, 2.12, CABC, 3.84, 2.53, 0, TK);
+    box(0.55, 0.43, 0.62, C.ink, 4.30, 2.25, 0.54, TK);
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.97, 2.05), glazing);
+    screen.name = "Cascade truck windscreen";
+    screen.position.set(5.57, 2.52, 0);
+    screen.rotation.z = 0.21;
+    TK.add(screen);
+    const windowProfile = new THREE.Shape();
+    windowProfile.moveTo(3.90, 2.07);
+    windowProfile.lineTo(5.64, 2.07);
+    windowProfile.lineTo(5.45, 2.96);
+    windowProfile.lineTo(3.90, 2.96);
+    windowProfile.closePath();
+    const sidePane = new THREE.ShapeGeometry(windowProfile);
+    for (const side of [-1, 1]) {
+      const pane = new THREE.Mesh(sidePane, glazing);
+      pane.position.z = side * 1.065;
+      TK.add(pane);
+      const pillar = box(0.075, 0.98, 0.08, CABC, 5.57, 2.52, side * 1.06, TK);
+      pillar.rotation.z = 0.21;
+      box(0.044, 0.89, 0.052, C.ink, 4.32, 2.52, side * 1.07, TK);
+    }
     box(1.0, 1.0, 2.1, CABC, 6.15, 1.35, 0, TK);
     for (const x of [-3.6, -2.6, 3.9, 5.9])
       for (const z of [1.0, -1.0]) TW0.push(wheel(0.45, 0.3, x, z, TK));
 
-    const cylG = new THREE.CylinderGeometry(0.18, 0.18, 1.96, 16);
+    // Domed pressure heads narrow into a valve neck. Keep the original overall
+    // dimensions and instancing so the cascade fills and travels as before.
+    const cylG = new THREE.LatheGeometry([
+      [0,-0.98], [0.09,-0.96], [0.15,-0.92], [0.176,-0.86], [0.18,-0.80],
+      [0.18,0.78], [0.176,0.83], [0.147,0.88], [0.093,0.92], [0.042,0.94],
+      [0.042,0.98], [0,0.98],
+    ].map(([r,y]) => new THREE.Vector2(r,y)), 16);
     cylG.rotateX(PI / 2);
     const CAS = [-4.0, -2.0, 0, 2.0].map((x) => {
       const material = mat("#f1f3f0").clone();
@@ -1375,6 +1418,12 @@ export function PlantWorld({
       cylinders.position.x = x;
       cylinders.castShadow = true;
       TK.add(cylinders);
+      for (const side of [-1, 1]) {
+        for (const edge of [-1, 1]) {
+          box(0.055, 1.69, 0.07, "#7d8486", x + edge * 0.97, 2.13, side * 0.77, TK);
+        }
+        box(2.00, 0.07, 0.07, "#7d8486", x, 2.95, side * 0.77, TK);
+      }
       return material;
     });
     const gasTint = new THREE.Color(C.methane);

@@ -56,6 +56,14 @@ export function BoundaryTrees({ placements }: { placements?: TreePose[] }) {
             transformed.x += bend * (0.015 * sin(phase + groveTime) + 0.005 * sin(position.z * 8.0 + groveTime * 2.1));
           `);
           // A thin leaf transmits some sunlight even when its back faces the camera.
+          // Bias the leaf atlas only beyond the working yard. Distant canopies
+          // soften gently as the camera focuses on machinery in the foreground.
+          shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
+            #ifdef USE_MAP
+              float distanceBias = 0.85 * smoothstep(38.0, 115.0, length(vViewPosition));
+              diffuseColor *= texture2D(map, vMapUv, distanceBias);
+            #endif
+          `);
           shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_end>", `
             #include <lights_fragment_end>
             #if NUM_DIR_LIGHTS > 0

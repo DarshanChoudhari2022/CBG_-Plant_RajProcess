@@ -6,7 +6,7 @@ import { tourReflections } from "@/lib/tourReflections";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { Suspense, useLayoutEffect, useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
-import { EquirectangularReflectionMapping, SRGBColorSpace, TextureLoader } from "three";
+import { EveningSky } from "./EveningSky";
 import { isLiteDevice } from "@/lib/threeKit";
 import { WorldHorizon } from "./WorldHorizon";
 import { CUTS } from "../farmTimeline";
@@ -23,12 +23,6 @@ interface StudioEnvironmentProps {
 // Kloofendal 48d Partly Cloudy (Pure Sky), Greg Zaal and Jarod Guest, Poly Haven (CC0).
 // The solar disc is at azimuth 34.2°, elevation 47.9° in the source panorama.
 const skyRotation: [number, number, number] = [0, -100.8 * Math.PI / 180, 0];
-
-function DaylightSky() {
-  const panorama = useLoader(TextureLoader, "/images/kloofendal-sky.webp");
-  return <primitive object={panorama} attach="background" mapping={EquirectangularReflectionMapping}
-    colorSpace={SRGBColorSpace} dispose={null} />;
-}
 
 function SiteReflections() {
   const strip = useLoader(HDRLoader, TOUR_REFLECTIONS);
@@ -69,11 +63,11 @@ export function getSolarPhase(progress: number) {
   for (const cut of CUTS) {
     if (progress >= start && progress < cut.ps) {
       const growth = (progress - start) / (cut.ps - start);
-      return 0.32 + 0.50 * Math.sin(Math.PI * growth) ** 2;
+      return 0.47 + 0.35 * Math.sin(Math.PI * growth) ** 2;
     }
     start = cut.pe;
   }
-  return 0.32;
+  return 0.47;
 }
 
 export function getNightFactor(dayP: number) {
@@ -112,7 +106,7 @@ function DayNightController({
   sunLightRef,
   fillLightRef,
   hemiLightRef,
-  sunMeshRef,
+  darkness,
   moonMeshRef,
   starsMatRef,
 }: {
@@ -120,17 +114,21 @@ function DayNightController({
   sunLightRef: MutableRefObject<THREE.DirectionalLight | null>;
   fillLightRef: MutableRefObject<THREE.DirectionalLight | null>;
   hemiLightRef: MutableRefObject<THREE.HemisphereLight | null>;
-  sunMeshRef: MutableRefObject<THREE.Mesh | null>;
+  darkness: MutableRefObject<number>;
   moonMeshRef: MutableRefObject<THREE.Mesh | null>;
   starsMatRef: MutableRefObject<THREE.PointsMaterial | null>;
 }) {
   const { scene } = useThree();
   const c1 = useMemo(() => new THREE.Color(), []);
   const c2 = useMemo(() => new THREE.Color(), []);
+  const lastPhase = useRef(-1);
 
   useFrame(() => {
     const dayP = dayProgressRef?.current ?? 0;
     const phase = getSolarPhase(dayP);
+    if (phase === lastPhase.current) return;
+    lastPhase.current = phase;
+    darkness.current = THREE.MathUtils.smoothstep(phase, 0.5, 0.80);
     const { a, b, k } = sampleSky(phase);
 
     if (scene.background instanceof THREE.Color) {
@@ -146,21 +144,10 @@ function DayNightController({
 
     scene.environmentIntensity = THREE.MathUtils.lerp(a.envInt, b.envInt, k);
 
-    // Sun angle across the sky: phase 0 = sunrise (east), 0.35 = high afternoon, 0.65 = sunset (west)
-    const sunAngle = phase * Math.PI * 2;
-    const elev = Math.sin(phase * Math.PI * 1.42) * 52;
-    const sunX = -Math.cos(sunAngle) * 56;
-    const sunY = Math.max(-18, elev);
-    const sunZ = 22 * Math.cos(phase * Math.PI);
-
     const isNight = phase > 0.68 && phase < 0.96;
 
     if (sunLightRef.current) {
-      if (isNight) {
-        sunLightRef.current.position.set(-sunX * 0.6, 34, -20);
-      } else {
-        sunLightRef.current.position.set(sunX, Math.max(10, sunY), sunZ);
-      }
+      sunLightRef.current.position.set(-40, 17 - 9 * darkness.current, 32);
       c1.set(a.sun);
       c2.set(b.sun);
       sunLightRef.current.color.copy(c1).lerp(c2, k);
@@ -181,14 +168,8 @@ function DayNightController({
       fillLightRef.current.intensity = isNight ? 0.14 : 0.35;
     }
 
-    if (sunMeshRef.current) {
-      sunMeshRef.current.visible = sunY > -6 && !isNight;
-      sunMeshRef.current.position.set(sunX * 3.4, sunY * 3.1, sunZ * 3.2 - 60);
-    }
-
     if (moonMeshRef.current) {
       moonMeshRef.current.visible = isNight || phase > 0.64;
-      moonMeshRef.current.position.set(-sunX * 2.8, 95, -135);
     }
 
     if (starsMatRef.current) {
@@ -207,7 +188,7 @@ export function StudioEnvironment({
   shadowBounds = 40,
   fogNear = 125,
   fogFar = 320,
-  fogColor = "#9ca2b0",
+  fogColor = "#dfcab1",
   dayCycle = false,
   dayProgressRef,
 }: StudioEnvironmentProps) {
@@ -215,7 +196,7 @@ export function StudioEnvironment({
   const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
   const fillLightRef = useRef<THREE.DirectionalLight | null>(null);
   const hemiLightRef = useRef<THREE.HemisphereLight | null>(null);
-  const sunMeshRef = useRef<THREE.Mesh | null>(null);
+  const darkness = useRef(0);
   const moonMeshRef = useRef<THREE.Mesh | null>(null);
   const starsMatRef = useRef<THREE.PointsMaterial | null>(null);
 
@@ -238,22 +219,18 @@ export function StudioEnvironment({
   return (
     <>
       <color attach="background" args={["#d7e8f0"]} />
-      <fog attach="fog" args={[fogColor, Math.max(fogNear, 115), Math.max(fogFar, 300)]} />
-      {!dayCycle && (
-        <Suspense fallback={null}>
-          <DaylightSky />
-        </Suspense>
-      )}
+      <fog attach="fog" args={[fogColor, Math.max(38, fogNear * 0.56), Math.max(160, fogFar * 0.82)]} />
+      <EveningSky light={sunLightRef} darkness={darkness} />
       <SiteReflections />
       <Suspense fallback={null}>
         <WorldHorizon innerRadius={shadowBounds > 45 ? 64 : 52} />
       </Suspense>
-      <hemisphereLight ref={hemiLightRef} args={["#dceeff", "#93805c", 0.7]} />
+      <hemisphereLight ref={hemiLightRef} args={["#dce9ff", "#ab8e69", 0.85]} />
       <directionalLight
         ref={sunLightRef}
-        position={[-28.45, 44.52, 28.45]}
-        intensity={1.65}
-        color="#fff4e2"
+        position={[-40, 17, 32]}
+        intensity={1.78}
+        color="#ffdcad"
         castShadow
         shadow-mapSize-width={lite ? 512 : 1024}
         shadow-mapSize-height={lite ? 512 : 1024}
@@ -274,10 +251,6 @@ export function StudioEnvironment({
       />
       {dayCycle && (
         <>
-          <mesh ref={sunMeshRef} position={[-60, 80, -120]}>
-            <sphereGeometry args={[7.5, 20, 20]} />
-            <meshBasicMaterial color="#ffe4a3" fog={false} />
-          </mesh>
           <mesh ref={moonMeshRef} visible={false} position={[60, 90, -135]}>
             <sphereGeometry args={[5.2, 20, 20]} />
             <meshBasicMaterial color="#e2ecff" fog={false} />
@@ -298,7 +271,7 @@ export function StudioEnvironment({
             sunLightRef={sunLightRef}
             fillLightRef={fillLightRef}
             hemiLightRef={hemiLightRef}
-            sunMeshRef={sunMeshRef}
+            darkness={darkness}
             moonMeshRef={moonMeshRef}
             starsMatRef={starsMatRef}
           />

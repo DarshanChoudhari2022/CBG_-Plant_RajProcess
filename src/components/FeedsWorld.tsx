@@ -63,6 +63,44 @@ function ReceivingConveyor({ color, labelled }: { color: string; labelled: boole
   </>;
 }
 
+function RecoveredPaper() {
+  const items = useMemo(() => {
+    // Folded sheets and an open crushed carton have thin edges and a dark interior.
+    function folded(quads: number[][]) {
+      const vertices = quads.flatMap(q => [0,1,2,0,2,3].flatMap(i => q.slice(i*3, i*3+3)));
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+      geometry.computeVertexNormals();
+      return geometry;
+    }
+    const sheet = folded([
+      [-0.35,0,-0.21, -0.33,0.02,0.23, -0.05,0.10,0.19, -0.06,0.13,-0.24],
+      [-0.06,0.13,-0.24, -0.05,0.10,0.19, 0.07,0.04,0.24, 0.11,0.02,-0.21],
+      [0.11,0.02,-0.21, 0.07,0.04,0.24, 0.33,0.08,0.16, 0.36,0.01,-0.18],
+    ]);
+    const carton = folded([
+      [-0.26,0,-0.17, -0.26,0,0.17, 0.26,0,0.17, 0.26,0,-0.17],
+      [-0.26,0,0.17, -0.29,0.22,0.19, 0.24,0.19,0.19, 0.26,0,0.17],
+      [0.26,0,-0.17, 0.24,0.25,-0.16, -0.26,0.22,-0.20, -0.26,0,-0.17],
+      [-0.26,0,-0.17, -0.26,0.22,-0.20, -0.29,0.22,0.19, -0.26,0,0.17],
+      [0.26,0,0.17, 0.24,0.19,0.19, 0.24,0.25,-0.16, 0.26,0,-0.17],
+      [-0.26,0.22,-0.20, 0.24,0.25,-0.16, 0.22,0.31,-0.31, -0.24,0.28,-0.33],
+    ]);
+    return { sheet, carton };
+  }, []);
+  return <group name="Recovered paper and cardboard">
+    {Array.from({ length: 13 }, (_, i) => {
+      const box = i % 4 === 0;
+      return <mesh key={i} geometry={box ? items.carton : items.sheet}
+        position={[(i % 4 - 1.5) * 0.46, 1.13 + Math.floor(i / 8) * 0.16, (Math.floor(i / 4) - 1.5) * 0.28]}
+        rotation={[0.12 * Math.sin(i), i * 2.4, 0.16 * Math.cos(i)]} castShadow receiveShadow>
+        <meshStandardMaterial color={box ? "#b78c5c" : i % 3 ? "#ded7c4" : "#bbbaa8"}
+          side={THREE.DoubleSide} roughness={0.98} />
+      </mesh>;
+    })}
+  </group>;
+}
+
 function FeedHeap({ k }: { k: string }) {
   const leaves = useMemo(() => k === "napier" ? napierClumpGeometry() : undefined, [k]);
   const straw = useMemo(() => k === "paddy" ? strawSurface() : undefined, [k]);
@@ -194,27 +232,13 @@ function FeedHeap({ k }: { k: string }) {
     );
   }
 
-  const BC = ["#2f6db3", "#d14b3d", "#e8e2d0", "#3c9a4f", "#222222", "#e0b43a"];
   return (
     <group>
       <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
         <boxGeometry args={[2.2, 1.1, 1.3]} />
         <meshStandardMaterial color="#56706a" roughness={0.75} />
       </mesh>
-      {Array.from({ length: 14 }).map((_, i) => (
-        <mesh
-          key={i}
-          position={[
-            (h(i, 1) - 0.5) * 1.9,
-            1.15 + h(i, 2) * 0.35,
-            (h(i, 3) - 0.5) * 1.0,
-          ]}
-          castShadow
-        >
-          <icosahedronGeometry args={[0.28 + h(i, 9) * 0.12, 0]} />
-          <meshStandardMaterial color={BC[i % 6]} roughness={0.55} />
-        </mesh>
-      ))}
+      <RecoveredPaper />
     </group>
   );
 }

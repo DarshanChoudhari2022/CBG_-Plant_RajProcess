@@ -11,6 +11,7 @@ import { SceneLabel } from "./r3f/SceneLabel";
 import * as THREE from "three";
 import { brandTex, clamp, isLiteDevice, lerp, ss } from "@/lib/threeKit";
 import { createTerrainPBR } from "@/lib/pbrTextures";
+import { timberGrain } from "@/lib/timber";
 import { animateCutPulse3D } from "@/lib/anime3d";
 import {
   createSuspensionState,
@@ -114,6 +115,7 @@ export function FarmWorld({
   const soilPBR = useMemo(() => createTerrainPBR("soil", 12, 4), []);
 
   const grassPBR = useMemo(() => createTerrainPBR("grass", 42), []);
+  const timber = useMemo(timberGrain, []);
   const asphaltPBR = useMemo(() => createTerrainPBR("asphalt", 25, 1), []);
 
   useEffect(() => {
@@ -244,7 +246,22 @@ export function FarmWorld({
   const labelLaneRef = useRef<HTMLDivElement>(null);
   const poleLightRefs = useRef<(THREE.PointLight | null)[]>([]);
   const poleBulbMatsRef = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
-  const poleConeMatsRef = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+  const lampGlow = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext("2d")!;
+    const glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    glow.addColorStop(0, "rgba(255,245,221,0.95)");
+    glow.addColorStop(0.14, "rgba(255,222,168,0.52)");
+    glow.addColorStop(0.44, "rgba(255,193,115,0.14)");
+    glow.addColorStop(1, "rgba(255,182,102,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  }, []);
+  useEffect(() => () => { lampGlow.map?.dispose(); lampGlow.dispose(); }, [lampGlow]);
   const tractorLightRef = useRef<THREE.PointLight>(null);
   const headlightMount = useRef<THREE.Group>(null);
   const headlightMatsRef = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
@@ -501,8 +518,8 @@ export function FarmWorld({
         -Math.sin(rig.rotation.y)
       );
       if (mode === "prep") {
-        tP.current.set(px - hd.x * 7.5, 5.8, 9.5);
-        tL.current.set(px + hd.x * 2, 0.6, 0);
+        tP.current.set(px - hd.x * 7.5, 3.65, 8.2);
+        tL.current.set(px + hd.x * 2, 1.25, 0);
       } else if (mode === "plant") {
         tP.current.set(px - hd.x * 7.5, 4.6, pz - hd.z * 7.5 + 4.2);
         tL.current.set(px + hd.x * 3.5, 1.0, pz + hd.z * 3.5 - 0.6);
@@ -514,7 +531,7 @@ export function FarmWorld({
         tL.current.set(px + 2, 1, pz - 1);
       } else {
         const a = clamp((p - 0.3) / 0.55);
-        tP.current.set(lerp(-26, -21, a), lerp(5.3, 4.6, a), lerp(4.5, 2.2, a));
+        tP.current.set(lerp(-18.8, -17.3, a), lerp(5.1, 4.7, a), lerp(4.5, 2.7, a));
         tL.current.set(6, 2.6, 0);
       }
 
@@ -571,12 +588,8 @@ export function FarmWorld({
     poleBulbMatsRef.current.forEach((m) => {
       if (m) m.emissiveIntensity = night * 2.8;
     });
-    poleConeMatsRef.current.forEach((m) => {
-      if (m) {
-        m.visible = night > 0;
-        m.opacity = night * 0.14;
-      }
-    });
+    lampGlow.visible = night > 0.01;
+    lampGlow.opacity = night * 0.78;
     if (tractorLightRef.current) {
       tractorLightRef.current.intensity = rig?.visible ? night * 18 : 0;
       if (tractorLightRef.current.intensity) headlightMount.current?.getWorldPosition(tractorLightRef.current.position);
@@ -664,7 +677,7 @@ export function FarmWorld({
           <group key={`${x}_${z}`} position={[x, 0, z]} rotation={[0, ry, 0]}>
             <mesh position={[0, 2.7, 0]} castShadow>
               <cylinderGeometry args={[0.09, 0.12, 5.8, 8]} />
-              <meshStandardMaterial color="#594633" roughness={0.92} />
+              <meshStandardMaterial color="#c2ab92" map={timber} bumpMap={timber} bumpScale={0.012} roughness={0.89} />
             </mesh>
             <mesh position={[0, 5.3, 0]} castShadow>
               <boxGeometry args={[0.12, 0.12, 1.3]} />
@@ -687,20 +700,7 @@ export function FarmWorld({
                 roughness={0.3}
               />
             </mesh>
-            {/* Soft warm light cone at night */}
-            <mesh position={[0, 2.75, -1.02]}>
-              <coneGeometry args={[2.3, 4.8, 14, 1, true]} />
-              <meshBasicMaterial
-                ref={(el) => {
-                  poleConeMatsRef.current[idx] = el;
-                }}
-                color="#ffd98e"
-                transparent
-                opacity={0}
-                depthWrite={false}
-                side={THREE.DoubleSide}
-              />
-            </mesh>
+            <sprite position={[0, 5.08, -1.02]} scale={[1.25, 1.25, 1]} material={lampGlow} />
             {lit && (
               <pointLight
                 ref={(el) => {
@@ -757,14 +757,14 @@ export function FarmWorld({
             <group key={i}>
               <mesh position={[fx, 0.45, -FW / 2 - 0.35]} castShadow>
                 <cylinderGeometry args={[0.055, 0.065, 0.9, 7]} />
-                <meshStandardMaterial color="#5b432c" roughness={0.92} />
+                <meshStandardMaterial color="#dac5a9" map={timber} bumpMap={timber} bumpScale={0.007} roughness={0.92} />
               </mesh>
             </group>
           );
         })}
-        <mesh position={[0, 0.72, -FW / 2 - 0.35]}>
-          <boxGeometry args={[FL, 0.04, 0.04]} />
-          <meshStandardMaterial color="#73583c" roughness={0.9} />
+        <mesh position={[0, 0.72, -FW / 2 - 0.35]} rotation={[0,0,-Math.PI / 2]}>
+          <boxGeometry args={[0.04, FL, 0.04]} />
+          <meshStandardMaterial color="#dac5a9" map={timber} roughness={0.91} />
         </mesh>
       </group>
 
