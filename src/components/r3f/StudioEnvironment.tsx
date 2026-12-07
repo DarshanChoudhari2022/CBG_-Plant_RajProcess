@@ -1,8 +1,10 @@
 "use client";
 
-import { Environment } from "@react-three/drei";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import { TOUR_REFLECTIONS } from "@/lib/sceneAssets";
+import { tourReflections } from "@/lib/tourReflections";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Suspense, useMemo, useRef, type MutableRefObject } from "react";
+import { Suspense, useLayoutEffect, useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { EquirectangularReflectionMapping, SRGBColorSpace, TextureLoader } from "three";
 import { isLiteDevice } from "@/lib/threeKit";
@@ -26,6 +28,27 @@ function DaylightSky() {
   const panorama = useLoader(TextureLoader, "/images/kloofendal-sky.webp");
   return <primitive object={panorama} attach="background" mapping={EquirectangularReflectionMapping}
     colorSpace={SRGBColorSpace} dispose={null} />;
+}
+
+function SiteReflections() {
+  const strip = useLoader(HDRLoader, TOUR_REFLECTIONS);
+  const map = useMemo(() => tourReflections(strip), [strip]);
+  const scene = useThree(state => state.scene);
+  useLayoutEffect(() => {
+    const rotation = scene.environmentRotation.clone();
+    const sky = scene.backgroundRotation.clone();
+    const intensity = scene.environmentIntensity;
+    scene.environmentRotation.set(...skyRotation);
+    scene.backgroundRotation.set(...skyRotation);
+    scene.environmentIntensity = 0.8;
+    return () => {
+      scene.environmentRotation.copy(rotation);
+      scene.backgroundRotation.copy(sky);
+      scene.environmentIntensity = intensity;
+      map.dispose();
+    };
+  }, [scene, map]);
+  return <primitive attach="environment" object={map} />;
 }
 
 interface SkyStop {
@@ -221,10 +244,7 @@ export function StudioEnvironment({
           <DaylightSky />
         </Suspense>
       )}
-      <Suspense fallback={null}>
-        <Environment files="/images/kloofendal-light.hdr" backgroundRotation={skyRotation}
-          environmentRotation={skyRotation} environmentIntensity={0.8} />
-      </Suspense>
+      <SiteReflections />
       <Suspense fallback={null}>
         <WorldHorizon innerRadius={shadowBounds > 45 ? 64 : 52} />
       </Suspense>

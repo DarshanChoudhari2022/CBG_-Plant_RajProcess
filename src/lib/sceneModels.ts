@@ -30,24 +30,3 @@ export function useSceneModel(path: string) {
 export function useTractorModel(distant = false) {
   return useSceneModel(`/models/tractor/farm-${distant || isLiteDevice() ? 1 : 0}.glb`);
 }
-
-export function makeVehicle(source: THREE.Group, scale: number, truck = false) {
-  const model = source.clone(true);
-  // Keep the Raj cascade bed and its filling animation; use the donor cab and chassis.
-  if (truck) model.getObjectByName("trailer")?.removeFromParent();
-  model.rotation.y = Math.PI / 2;
-  model.scale.setScalar(scale);
-  const wheels: { pivot: THREE.Object3D; radius: number }[] = [];
-  model.traverse(part => {
-    if (part instanceof THREE.Mesh) {
-      part.castShadow = true;
-      part.receiveShadow = true;
-    }
-    if (/^wheel_[FMR][LR]$/.test(part.name)) {
-      wheels.push({ pivot: part, radius: Math.max(0.2, part.position.y * scale) });
-    }
-  });
-  return { model, roll(distance: number) {
-    for (const wheel of wheels) wheel.pivot.rotation.x += distance / wheel.radius;
-  } };
-}

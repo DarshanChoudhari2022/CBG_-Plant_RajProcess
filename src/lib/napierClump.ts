@@ -8,7 +8,7 @@ function noise(x:number,z:number) {
 export function napierClumpGeometry(lite = false) {
     const positions: number[] = [], indices: number[] = [], colors: number[] = [];
     const leaves = lite ? 9 : 14;
-    const segments = lite ? 4 : 8;
+    const segments = lite ? 4 : 5;
     // A folded midrib gives each tapering leaf two surfaces that catch light differently.
     for (let leaf = 0; leaf < leaves; leaf++) {
       const angle = leaf * 2.4;

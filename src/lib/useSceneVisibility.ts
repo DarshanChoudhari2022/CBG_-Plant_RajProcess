@@ -17,6 +17,11 @@ export function useSceneVisibility(ref: RefObject<HTMLElement | null>, warmDista
       if (document.hidden || !(intersecting || nearby)) {
         clearTimeout(timer);
         timer = undefined;
+      } else if (!entered && active && section?.id && location.hash === "#" + section.id) {
+        clearTimeout(timer);
+        entered = true;
+        setVisited(true);
+        prefetch?.disconnect();
       } else if (!entered && timer === undefined) {
         // Warm the first frame on approach. Continuous animation starts on entry.
         timer = window.setTimeout(() => {

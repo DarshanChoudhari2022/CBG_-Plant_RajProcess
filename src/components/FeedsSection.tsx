@@ -37,7 +37,7 @@ export function FeedsSection() {
       <div className="feedsStage" id="fstage" data-lenis-prevent={inspecting && access.mode === "live" || undefined}>
         <InspectionToggle active={inspecting && access.mode === "live"} available={access.mode !== "unavailable"} onChange={next => { if (next) access.load(); setInspecting(next); }} />
         <div className="feedCanvas">
-        <SceneViewport preview="/images/feeds-preview.webp" previewAlt="Six feedstocks delivered to the CBG plant" priorityPreview distantTractor access={access} preload={loadWorld}
+        <SceneViewport preview="/images/feeds-preview.webp" previewAlt="Six feedstocks delivered to the CBG plant" priorityPreview access={access} preload={loadWorld}
               frameloop={visible ? "always" : "demand"}
           shadows
           dpr={[1, 1.5]}

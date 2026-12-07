@@ -674,7 +674,7 @@ export function FeedsWorld({
                   <meshStandardMaterial color="#14302b" roughness={0.8} />
                 </mesh>
               ))}
-              <Suspense fallback={null}><Tractor distant /></Suspense>
+              <Suspense fallback={null}><Tractor /></Suspense>
               <mesh position={[-1.25,0.46,0]} castShadow>
                 <boxGeometry args={[0.9,0.12,0.14]} /><meshStandardMaterial color="#42545b" />
               </mesh>

@@ -1,10 +1,11 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3 } from "three";
-import { makeVehicle, useTractorModel } from "@/lib/sceneModels";
+import { makeVehicle, useTourModel } from "@/lib/tourModels";
+import { TOUR_TRACTOR } from "@/lib/sceneAssets";
 
-export function Tractor({ distant = false }: { distant?: boolean }) {
-  const source = useTractorModel(distant);
+export function Tractor() {
+  const source = useTourModel(TOUR_TRACTOR);
   const vehicle = useMemo(() => makeVehicle(source, 0.76), [source]);
   const previous = useRef<Vector3 | null>(null);
   const point = useRef(new Vector3());
@@ -27,7 +28,7 @@ export function Tractor({ distant = false }: { distant?: boolean }) {
     }
 
     // Real-time suspension bounce and diesel engine vibration physics
-    const t = clock.getElapsedTime();
+    const t = clock.elapsedTime;
     const moving = Math.min(1, speed * 0.45);
     const targetBounceY = moving * Math.sin(t * 11.5) * 0.018 + Math.sin(t * 28) * 0.0025;
     const targetPitch = moving * Math.sin(t * 8.2) * 0.014;

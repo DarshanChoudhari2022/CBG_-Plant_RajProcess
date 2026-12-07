@@ -35,7 +35,7 @@ export function SceneLabel({ position, text, className, labelRef }: Props) {
     if (typeof text === "string") label.current.textContent = text;
   }, [className, text]);
   useFrame(({ camera, size }) => {
-    if (!label.current || !anchor.current) return;
+    if (!label.current || !anchor.current || label.current.style.display === "none") return;
     const p = anchor.current.getWorldPosition(projected.current).project(camera);
     const visible = Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && Math.abs(p.z) < 1;
     if (label.current.hidden === visible) label.current.hidden = !visible;

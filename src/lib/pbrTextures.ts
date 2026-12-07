@@ -1,4 +1,3 @@
-import { isLiteDevice } from "./sceneMath";
 import * as THREE from "three";
 
 type Surface = "grass" | "concrete" | "asphalt" | "soil" | "steel";
@@ -30,7 +29,7 @@ function surfaceTexture(url: string) {
 
 // Photo-scanned color, OpenGL normal and microsurface roughness from Poly Haven.
 export function createTerrainPBR(kind: Surface, repeat: number, verticalRepeat = repeat): SurfaceMaps {
-  const folder = isLiteDevice() ? "/materials/mobile" : "/materials";
+  const folder = "/materials/tour";
   const key = `${folder}/${kind}/${repeat}/${verticalRepeat}`;
   const cached = sets.get(key);
   if (cached) return cached;

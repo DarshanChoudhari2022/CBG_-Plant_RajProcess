@@ -147,6 +147,7 @@ export function FarmWorld({
     []
   );
   const soilKeyRef = useRef("");
+  const soilStages = useMemo(() => new Int8Array(soilGeo.parameters.widthSegments + 1).fill(-1), [soilGeo]);
 
   /* Napier Clump Geometry + Instances */
   const CL = useMemo(() => {
@@ -245,6 +246,7 @@ export function FarmWorld({
   const poleBulbMatsRef = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const poleConeMatsRef = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
   const tractorLightRef = useRef<THREE.PointLight>(null);
+  const headlightMount = useRef<THREE.Group>(null);
   const headlightMatsRef = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const shedLightRef = useRef<THREE.PointLight>(null);
   const shedLampMatRef = useRef<THREE.MeshStandardMaterial>(null);
@@ -262,7 +264,7 @@ export function FarmWorld({
   const clumpRotation = useMemo(() => new THREE.Euler(), []);
   const V = useMemo(() => new THREE.Vector3(), []);
   const S = useMemo(() => new THREE.Vector3(), []);
-  const AX = useMemo(() => new THREE.Vector3(0, 1, 0), []);
+  const heading = useMemo(() => new THREE.Vector3(), []);
   const tc = useMemo(() => new THREE.Color(), []);
 
   useFrame((state, delta) => {
@@ -315,21 +317,41 @@ export function FarmWorld({
         soilKeyRef.current = key;
         const sp = soilGeo.attributes.position;
         const cols = soilGeo.attributes.color.array as Float32Array;
-        for (let i = 0; i < sp.count; i++) {
-          const x = sp.getX(i);
-          const z = sp.getZ(i);
+        const stride = soilStages.length;
+        let first = stride, last = -1;
+        // Each tractor pass advances across X. Only the crossed strips change.
+        for (let col = 0; col < stride; col++) {
+          const x = sp.getX(col);
           const s = stAt(x);
-          sp.setY(i, hgt(x, z, s));
+          if (soilStages[col] === s) continue;
+          soilStages[col] = s;
+          first = Math.min(first, col);
+          last = col;
           tc.copy(s <= 0 ? dry : wet);
           if (s >= 5) tc.lerp(dry, 0.15);
-          const v = 0.92 + 0.16 * hash(x, z);
-          cols[i * 3] = tc.r * v;
-          cols[i * 3 + 1] = tc.g * v;
-          cols[i * 3 + 2] = tc.b * v;
+          for (let i = col; i < sp.count; i += stride) {
+            const z = sp.getZ(i);
+            sp.setY(i, hgt(x, z, s));
+            const v = 0.92 + 0.16 * hash(x, z);
+            cols[i * 3] = tc.r * v;
+            cols[i * 3 + 1] = tc.g * v;
+            cols[i * 3 + 2] = tc.b * v;
+          }
         }
-        sp.needsUpdate = true;
-        soilGeo.attributes.color.needsUpdate = true;
-        soilGeo.computeVertexNormals();
+        if (last >= first) {
+          const normals = soilGeo.attributes.normal;
+          for (let col = Math.max(0, first - 1); col <= Math.min(stride - 1, last + 1); col++) {
+            for (let i = col; i < sp.count; i += stride) {
+              const left = col > 0 ? i - 1 : i, right = col + 1 < stride ? i + 1 : i;
+              const back = i >= stride ? i - stride : i, front = i + stride < sp.count ? i + stride : i;
+              const dx = (sp.getY(right) - sp.getY(left)) / (sp.getX(right) - sp.getX(left));
+              const dz = (sp.getY(front) - sp.getY(back)) / (sp.getZ(front) - sp.getZ(back));
+              const length = Math.hypot(dx, 1, dz);
+              normals.setXYZ(i, -dx / length, 1 / length, -dz / length);
+            }
+          }
+          normals.needsUpdate = sp.needsUpdate = soilGeo.attributes.color.needsUpdate = true;
+        }
       }
 
       const im = grassRef.current;
@@ -389,7 +411,7 @@ export function FarmWorld({
       forage.outlet.set(0.6,1.58,0);
       forage.velocity.set(-1.6,-0.8,0);
       if (mode === "cut" && hvRef.current) {
-        if (Math.floor(state.clock.getElapsedTime() * 4) !== Math.floor((state.clock.getElapsedTime() - dt) * 4)) {
+        if (Math.floor(state.clock.elapsedTime * 4) !== Math.floor((state.clock.elapsedTime - dt) * 4)) {
           animateCutPulse3D(hvRef.current);
         }
       }
@@ -443,7 +465,7 @@ export function FarmWorld({
           rig.position.z,
           rig.rotation.y,
           dt,
-          state.clock.getElapsedTime(),
+          state.clock.elapsedTime,
           surf
         );
         rig.position.y = phys.yOffset;
@@ -473,7 +495,7 @@ export function FarmWorld({
         if (m) m.visible = p >= PLANT[0] && mode !== "prep" && mode !== "haul";
       });
 
-      const hd = new THREE.Vector3(
+      const hd = heading.set(
         Math.cos(rig.rotation.y),
         0,
         -Math.sin(rig.rotation.y)
@@ -515,7 +537,7 @@ export function FarmWorld({
       ];
       if (labelPassRef.current) {
         labelPassRef.current.style.display = mode === "prep" ? "" : "none";
-        if (mode === "prep") labelPassRef.current.textContent = passN[pass] || "";
+        if (mode === "prep" && labelPassRef.current.textContent !== passN[pass]) labelPassRef.current.textContent = passN[pass];
       }
       if (labelPlantRef.current) {
         labelPlantRef.current.style.display = mode === "plant" ? "" : "none";
@@ -523,7 +545,8 @@ export function FarmWorld({
       if (labelCutRef.current) {
         labelCutRef.current.style.display = mode === "cut" ? "" : "none";
         if (mode === "cut" && ev >= 0) {
-          labelCutRef.current.textContent = `CUT ${CUTS[ev].n} · DAY ${CUTS[ev].day} · WHEELS IN THE LANES, CROP CUT BETWEEN`;
+          const text = `CUT ${CUTS[ev].n} · DAY ${CUTS[ev].day} · WHEELS IN THE LANES, CROP CUT BETWEEN`;
+          if (labelCutRef.current.textContent !== text) labelCutRef.current.textContent = text;
         }
       }
       if (labelGateRef.current) {
@@ -536,8 +559,8 @@ export function FarmWorld({
       if (labelLaneRef.current) {
         const show = mode === "plant" || (mode === "grow" && p < 0.62);
         labelLaneRef.current.style.display = show ? "" : "none";
-        labelLaneRef.current.textContent =
-          mode === "plant" ? "4 ft LANE · WHEELS RUN HERE" : "4 ft LANE";
+        const text = mode === "plant" ? "4 ft LANE · WHEELS RUN HERE" : "4 ft LANE";
+        if (show && labelLaneRef.current.textContent !== text) labelLaneRef.current.textContent = text;
       }
     }
 
@@ -549,9 +572,15 @@ export function FarmWorld({
       if (m) m.emissiveIntensity = night * 2.8;
     });
     poleConeMatsRef.current.forEach((m) => {
-      if (m) m.opacity = night * 0.14;
+      if (m) {
+        m.visible = night > 0;
+        m.opacity = night * 0.14;
+      }
     });
-    if (tractorLightRef.current) tractorLightRef.current.intensity = night * 18;
+    if (tractorLightRef.current) {
+      tractorLightRef.current.intensity = rig?.visible ? night * 18 : 0;
+      if (tractorLightRef.current.intensity) headlightMount.current?.getWorldPosition(tractorLightRef.current.position);
+    }
     headlightMatsRef.current.forEach((m) => {
       if (m) m.emissiveIntensity = night * 2.8;
     });
@@ -786,6 +815,7 @@ export function FarmWorld({
       ))}
 
       {/* Tractor + Farmer + Implements + Harvester + Trailer */}
+      <pointLight ref={tractorLightRef} color="#fff2cc" intensity={0} distance={18} decay={1.65} />
       <group ref={rigRef}>
         <group scale={0.78}>
           <Suspense fallback={null}><Tractor /></Suspense>
@@ -804,14 +834,7 @@ export function FarmWorld({
               />
             </mesh>
           ))}
-          <pointLight
-            ref={tractorLightRef}
-            position={[3.1, 1.25, 0]}
-            color="#fff2cc"
-            intensity={0}
-            distance={18}
-            decay={1.65}
-          />
+          <group ref={headlightMount} position={[3.1, 1.25, 0]} />
 
           {/* Farmer seated inside cab */}
           <group position={[-0.64, -0.34, 0]}>

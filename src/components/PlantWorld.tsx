@@ -15,7 +15,8 @@ import {
   ss,
 } from "@/lib/threeKit";
 import { createTerrainPBR } from "@/lib/pbrTextures";
-import { makeVehicle, useTractorModel } from "@/lib/sceneModels";
+import { makeVehicle, useTourModel } from "@/lib/tourModels";
+import { TOUR_TRACTOR } from "@/lib/sceneAssets";
 import {
   createSuspensionState,
   stepVehiclePhysics,
@@ -57,7 +58,7 @@ const overviewLabels: [string, [number, number, number]][] = [
 // Attach optional vehicle detail after the plant itself can draw its first frame.
 type VehicleSlot = { parent: THREE.Group; vehicle?: ReturnType<typeof makeVehicle>; scale: number };
 function PlantTractors({ slots }: { slots: VehicleSlot[] }) {
-  const source = useTractorModel(true);
+  const source = useTourModel(TOUR_TRACTOR);
   useEffect(() => {
     for (const slot of slots) {
       slot.vehicle = makeVehicle(source, slot.scale);
