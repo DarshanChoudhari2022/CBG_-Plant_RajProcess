@@ -1784,6 +1784,44 @@ export function PlantWorld({
     root.add(returnLine);
     const returningNapier = BITS(14, C.napier, 0.32, 0.16, 0.32);
 
+    // Napier Haulage Tractor + Forage Trailer travelling along returnRoute back to plant feed yard
+    const returnHauler = new THREE.Group();
+    root.add(returnHauler);
+    const haulerWheels: THREE.Object3D[] = [];
+    // Tractor body (facing +X)
+    box(1.9, 0.45, 0.95, "#1d5fb8", 0.15, 0.65, 0, returnHauler);
+    box(0.85, 0.55, 0.85, "#154a91", 0.65, 1.05, 0, returnHauler);
+    box(0.85, 0.85, 0.96, "#1e293b", -0.25, 1.32, 0, returnHauler);
+    box(0.96, 0.08, 1.05, "#e2e8f0", -0.25, 1.78, 0, returnHauler);
+    cyl(0.04, 0.04, 0.55, "#475569", 0.72, 1.52, 0.28, returnHauler);
+    [
+      [0.72, 0.34, 0.54, 0.34, 0.18],
+      [0.72, 0.34, -0.54, 0.34, 0.18],
+      [-0.48, 0.5, 0.56, 0.5, 0.24],
+      [-0.48, 0.5, -0.56, 0.5, 0.24],
+    ].forEach(([wx, wy, wz, wr, ww]) => {
+      const w = makeTrolleyWheel(wr, ww);
+      w.position.set(wx, wy, wz);
+      returnHauler.add(w);
+      haulerWheels.push(w);
+    });
+    // Forage trailer hitched behind tractor
+    const haulerTrailer = new THREE.Group();
+    haulerTrailer.position.set(-2.55, 0, 0);
+    returnHauler.add(haulerTrailer);
+    box(0.95, 0.08, 0.1, C.ink, 1.25, 0.48, 0, haulerTrailer);
+    box(2.3, 0.14, 1.48, C.ink, 0, 0.52, 0, haulerTrailer);
+    box(2.2, 0.78, 1.4, "#d8dfe2", 0, 0.98, 0, haulerTrailer);
+    // Chopped green Napier load inside trailer
+    box(2.05, 0.34, 1.26, C.napier, 0, 1.46, 0, haulerTrailer);
+    box(1.55, 0.2, 0.96, "#5f9c32", 0, 1.66, 0, haulerTrailer);
+    [-0.82, 0.82].forEach((wz) => {
+      const w = makeTrolleyWheel(0.38, 0.24);
+      w.position.set(-0.1, 0.38, wz);
+      haulerTrailer.add(w);
+      haulerWheels.push(w);
+    });
+
     // Group fixed steelwork within each moving frame of reference. Valves, wheels,
     // cutaways and material streams retain their original pivots and visibility.
     batchRigidFittings(root, new Set<THREE.Object3D>([
@@ -1793,7 +1831,7 @@ export function PlantWorld({
       ...INNER.map(vessel => vessel.front), ...g1, ...g2, ...g3, ...g3m, ...g3b,
       xvValve.handwheel, xvValve.indicator, flare.flame, fw, needle, hoseM, TK,
       ...TW0.map(wheel => wheel.g), fom, liq, T1Group, T2Group, beaterDrum, wetTrail,
-      ...spreaderWheels, ...sprayerWheels,
+      ...spreaderWheels, ...sprayerWheels, returnHauler, ...haulerWheels,
     ]));
 
     /* Hotspots */
@@ -1899,6 +1937,17 @@ export function PlantWorld({
       if (st < 0) st = 7;
       returnLine.visible = st >= 6;
       along(returningNapier, returnRoute, tt, 0.06, returnLine.visible);
+      returnHauler.visible = st >= 6;
+      if (returnHauler.visible) {
+        const hq = (((tt * 0.065) % 1) + 1) % 1;
+        const hPos = returnRoute.getPointAt(hq);
+        const hTan = returnRoute.getTangentAt(hq);
+        returnHauler.position.set(hPos.x, 0.04, hPos.z);
+        returnHauler.rotation.y = Math.atan2(-hTan.z, hTan.x);
+        haulerWheels.forEach((w) => {
+          w.rotation.z -= dt * 4.2;
+        });
+      }
 
       TANKS.forEach((t, i) => (t.sw.rotation.y += dt * (1.2 + i * 0.2)));
       FP.forEach((c, i) => along(fpD[i], c, tt, 0.16, true));
