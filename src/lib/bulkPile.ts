@@ -13,7 +13,10 @@ export function bulkPileGeometry(rx: number, height: number, rz: number, seed = 
       const x = Math.cos(a)*r*spread + 0.12*(1-r);
       const z = Math.sin(a)*r*spread - 0.08*(1-r);
       positions.push(x*rx, Math.pow(1-r*r,1.32)*(1+noise*0.075)*height, z*rz);
-      uv.push(x+0.5,z+0.5);
+      // Keep the soil texel density tied to the real pile footprint. This
+      // prevents large piles from stretching one texture sample across the
+      // whole mound while preserving a continuous top-to-side projection.
+      uv.push(0.5 + x * rx, 0.5 + z * rz);
       const shade = 0.84 + noise*0.13;
       colors.push(shade,shade,shade);
       if (ring && j) {

@@ -1,9 +1,11 @@
 import { useLoader, useThree } from "@react-three/fiber";
+import { useMemo } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { isLiteDevice } from "./threeKit";
+import { prepareSceneGeometry } from "./meshQuality";
 
 const loaders = new WeakMap<THREE.WebGLRenderer, GLTFLoader>();
 const loadersByFormat = new Map<string, GLTFLoader>();
@@ -24,7 +26,8 @@ export function useSceneModel(path: string) {
     }
     loaders.set(gl, loader);
   }
-  return useLoader(loader, path).scene;
+  const scene = useLoader(loader, path).scene;
+  return useMemo(() => prepareSceneGeometry(scene), [scene]);
 }
 
 export function useTractorModel(distant = false) {

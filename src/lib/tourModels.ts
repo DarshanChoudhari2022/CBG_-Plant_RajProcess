@@ -6,18 +6,24 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { TOUR_REFLECTIONS, TOUR_TRACTOR } from "./sceneAssets";
 import { rajTractor } from "./tractorDetails";
+import { prepareSceneGeometry } from "./meshQuality";
 
 // The tour GLBs contain browser-decodable textures and can be parsed before a canvas exists.
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const operatorPath = "/models/tractor/operator.glb?v=grip2";
 
 export function useTractorOperator() {
-  return useLoader(loader, operatorPath).scene;
+  const scene = useLoader(loader, operatorPath).scene;
+  return useMemo(() => prepareSceneGeometry(scene), [scene]);
 }
 
 export function useTourTractor() {
   const [tractor, operator] = useLoader(loader, [TOUR_TRACTOR, operatorPath]);
-  return useMemo(() => rajTractor(tractor.scene, operator.scene), [tractor, operator]);
+  return useMemo(() => {
+    prepareSceneGeometry(tractor.scene);
+    prepareSceneGeometry(operator.scene);
+    return rajTractor(tractor.scene, operator.scene);
+  }, [tractor, operator]);
 }
 
 export function preloadTourAssets() {
@@ -26,7 +32,8 @@ export function preloadTourAssets() {
 }
 
 export function useTourModel(path: string) {
-  return useLoader(loader, path).scene;
+  const scene = useLoader(loader, path).scene;
+  return useMemo(() => prepareSceneGeometry(scene), [scene]);
 }
 
 export function makeVehicle(source: THREE.Group, scale: number, truck = false) {
