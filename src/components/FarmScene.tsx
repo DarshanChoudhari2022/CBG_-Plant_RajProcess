@@ -9,7 +9,6 @@ import { clamp } from "@/lib/sceneMath";
 import { animateHudPop, watchSceneProgress } from "@/lib/sceneProgress";
 import { useSmoothScroll } from "./SmoothScrollProvider";
 import { CUTS, dayAt } from "./farmTimeline";
-import { TractorInspector } from "./TractorInspector";
 import { useSceneAccess } from "@/lib/useSceneAccess";
 
 const loadWorld = () => import("./FarmWorld");
@@ -108,7 +107,6 @@ export function FarmScene() {
             controls. Scroll to follow one plot from bare soil to the feed
             yard.
           </p>
-          <TractorInspector />
         </div>
       </div>
 
