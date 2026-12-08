@@ -40,9 +40,7 @@ export function FeedsSection() {
         <SceneViewport preview="/images/feeds-preview.webp" previewAlt="Six feedstocks delivered to the CBG plant" priorityPreview access={access} preload={loadWorld}
               frameloop={visible ? "always" : "demand"}
           shadows
-          dpr={[1, 1.5]}
           camera={{ position: [0, 16, 30], fov: 34, near: 0.3, far: 500 }}
-          gl={{ antialias: true, powerPreference: "high-performance" }}
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
         >
           <FeedsWorld

@@ -261,9 +261,7 @@ export function FarmScene() {
             <SceneViewport preview={`/images/tour/farm-${curF + 1}.webp`} previewAlt={FUNITS[curF]} access={access} preload={loadWorld}
               frameloop={visible ? "always" : "demand"}
               shadows
-              dpr={[1, 1.5]}
               camera={{ position: [-24, 10, 18], fov: 38, near: 0.3, far: 400 }}
-              gl={{ antialias: true, powerPreference: "high-performance" }}
               style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
             >
               <FarmWorld inspecting={inspecting} pRef={pFRef} />

@@ -1,7 +1,7 @@
 /* Full-bleed plant and floating process sheet from the supplied walkthrough. */
 #scene .plantStage {
   --header-space: 64px;
-  top: var(--header-space); height: calc(100dvh - var(--header-space)); min-height: 0;
+  top: var(--header-space); height: calc(100svh - var(--header-space)); min-height: 0;
   display: block; background: #e1e8df;
 }
 #scene .plantStage:fullscreen, #scene .plantStage[data-rotated] {
@@ -10,6 +10,9 @@
 .plantFrame, .plantViewport { position:absolute; inset:0; overflow:hidden; }
 .plantViewport canvas { display:block; }
 .plantViewport { contain:layout paint; }
+@media (pointer: coarse) and (min-width: 861px) {
+  #farm .stage:not(:fullscreen):not([data-rotated]) { height: 100svh; min-height: 100svh; }
+}
 .plantGuide {
   position:absolute; z-index:5; bottom:20px; left:max(20px,env(safe-area-inset-left));
   width:min(430px,36vw); max-height:calc(100% - 110px); display:flex; flex-direction:column;
@@ -162,7 +165,7 @@ body.inPlant .wa { bottom: 61px; right: 14px; }
   :is(#farm, #feeds) .inspectionHint { position: absolute; top: 100%; left: 8px; }
   #feeds .feedsStage {
     display: grid; grid-template: "tools" auto "world" minmax(0,1fr) "choose" auto / 1fr;
-    min-height: min(410px, 86dvh); height: min(76dvh, 690px);
+    min-height: min(410px, 86svh); height: min(76svh, 690px);
   }
   #feeds .feedCanvas { grid-area: world; position: relative; inset: auto; overflow: hidden; }
   #feeds .fchips, #feeds .sceneLabel.dim, #feeds .sceneLabel.lane { display: none; }
@@ -176,7 +179,7 @@ body.inPlant .wa { bottom: 61px; right: 14px; }
     background: white; color: var(--raj-blue); padding-inline: 8px; font: 600 14px var(--f-body);
   }
   #farm .stage {
-    --farm-top: 54px; top: var(--farm-top); height: calc(100dvh - var(--farm-top)); min-height: 0;
+    --farm-top: 54px; top: var(--farm-top); height: calc(100svh - var(--farm-top)); min-height: 0;
     display: grid; grid-template: "tools" auto "world" minmax(0,1fr) "guide" auto / minmax(0,1fr);
   }
   #farm .stage:fullscreen, #feeds .feedsStage:fullscreen { display: grid !important; }
@@ -184,7 +187,7 @@ body.inPlant .wa { bottom: 61px; right: 14px; }
   #farm .stage .canvasWrap { grid-area: world; position: relative !important; inset: auto !important; overflow: hidden; }
   #farm .stage .copy {
     grid-area: guide; display: flex; flex-direction: column; gap: 4px; min-height: 0;
-    position: relative !important; inset: auto !important; width: auto !important; max-height: 43dvh !important;
+    position: relative !important; inset: auto !important; width: auto !important; max-height: 43svh !important;
     padding: 9px 12px max(6px,env(safe-area-inset-bottom)) !important; overflow: hidden;
     border: 0; border-top: 1px solid var(--line); border-radius: 0 !important;
   }
@@ -201,7 +204,7 @@ body.inPlant .wa { bottom: 61px; right: 14px; }
 @media (max-width: 860px) and (orientation: landscape) {
   #farm .stage { grid-template: "guide tools" auto "guide world" minmax(0,1fr) / minmax(220px,35%) minmax(0,1fr); }
   #farm .stage .copy { max-height: none !important; }
-  #feeds .feedsStage { height: 89dvh; min-height: 0; grid-template: "tools choose" auto "world choose" minmax(0,1fr) / 1fr minmax(185px,29%); }
+  #feeds .feedsStage { height: 89svh; min-height: 0; grid-template: "tools choose" auto "world choose" minmax(0,1fr) / 1fr minmax(185px,29%); }
   #feeds .phoneFeed { align-content: center; }
 }
 @media (max-width: 860px) {

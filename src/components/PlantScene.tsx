@@ -4,7 +4,7 @@ import { lazy, useEffect, useRef, useState } from "react";
 import { SceneViewport } from "./SceneViewport";
 import { InspectionToggle } from "./InspectionToggle";
 import { useSceneVisibility } from "@/lib/useSceneVisibility";
-import { clamp, isLiteDevice, lerp, ss } from "@/lib/sceneMath";
+import { clamp, lerp, ss } from "@/lib/sceneMath";
 import { animateHudPop, watchSceneProgress } from "@/lib/sceneProgress";
 import { useSmoothScroll } from "./SmoothScrollProvider";
 import { B } from "./plantTimeline";
@@ -227,7 +227,6 @@ export function PlantScene() {
     scrollTo(top, { duration: 1.35, immediate: window.matchMedia('(prefers-reduced-motion: reduce)').matches });
   };
 
-  const dprMax = isLiteDevice() ? 1 : 1.5;
 
   return (
     <>
@@ -455,11 +454,9 @@ export function PlantScene() {
           <div className="plantFrame">
             <div className="plantViewport" data-lenis-prevent={inspecting && access.mode === "live" || undefined}>
             <SceneViewport preview={stagePreview} previewAlt={STAGE_NAMES[curStage]} access={access} preload={loadWorld}
-              fallbackImageOnly frameloop={visible ? "always" : "demand"}
+              frameloop={visible ? "always" : "demand"}
               shadows
-              dpr={[1, dprMax]}
               camera={{ position: [-27, 17, 26], fov: 40, near: 0.3, far: 700 }}
-              gl={{ antialias: true, powerPreference: "high-performance" }}
               style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
             >
               <PlantWorld

@@ -19,28 +19,17 @@ export function useSceneAccess(visited: boolean) {
   const [mode, setMode] = useState<"waiting" | "preview" | "live" | "unavailable">("waiting");
   const unavailable = useCallback(() => setMode("unavailable"), []);
   const requested = useRef(false);
-  const preferPreview = useCallback(() => {
-    if (!requested.current) setMode("preview");
-  }, []);
   const load = useCallback(() => {
     requested.current = true;
     setMode(supportsScene3D() ? "live" : "unavailable");
   }, []);
   useEffect(() => {
     if (!visited || requested.current) return;
-    const { connection, deviceMemory } = navigator as Navigator & {
-      connection?: { saveData?: boolean; effectiveType?: string; downlink?: number };
-      deviceMemory?: number;
-    };
-    const constrained = connection?.saveData || ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "") ||
-        (connection?.downlink !== undefined && connection.downlink < 1.5) ||
-        (deviceMemory !== undefined && deviceMemory <= 4) ||
-        (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) ||
-        (!connection && deviceMemory === undefined && window.matchMedia("(pointer: coarse)").matches);
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
     const frame = requestAnimationFrame(() => {
-      if (!requested.current) setMode(constrained ? "preview" : supportsScene3D() ? "live" : "unavailable");
+      if (!requested.current) setMode(connection?.saveData ? "preview" : supportsScene3D() ? "live" : "unavailable");
     });
     return () => cancelAnimationFrame(frame);
   }, [visited]);
-  return { mode, load, unavailable, preferPreview };
+  return { mode, load, unavailable };
 }

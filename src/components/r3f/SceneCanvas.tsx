@@ -1,25 +1,29 @@
 "use client";
 
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Group } from "three";
-import { isLiteDevice } from "@/lib/sceneMath";
+import { isLiteDevice, scenePixelRatio } from "@/lib/sceneMath";
 import { Suspense, useLayoutEffect, useRef, type ComponentProps } from "react";
 
 interface FrameCallbacks {
-  onReady: () => void;
-  onSustainedSlowFrames: () => void;
+  onReadyChange: (ready: boolean) => void;
+  onFailure: () => void;
 }
 
-function FirstFrame({ onReady, onSustainedSlowFrames }: FrameCallbacks) {
+function RenderScene({ onReadyChange, onFailure }: FrameCallbacks) {
+  const renderer = useThree(state => state.gl);
+  const invalidate = useThree(state => state.invalidate);
   const shadowElapsed = useRef(0);
-  const shadowInterval = isLiteDevice() ? 1 / 12 : 1 / 20;
+  const shadowInterval = isLiteDevice() ? 1 / 8 : 1 / 20;
   const nextFrame = useRef<number | null>(null);
   const compilation = useRef<"initial" | "pending" | "ready">("initial");
-  const mounted = useRef(false);
-  const sample = useRef({ elapsed: 0, frames: 0, slowWindows: 0 });
-  useFrame(({ gl, camera, scene, invalidate, viewport, setDpr, frameloop }, delta) => {
+  const generation = useRef(0);
+  const contextLost = useRef(false);
+  useFrame(({ gl, camera, scene }, delta) => {
+    if (contextLost.current || gl.getContext().isContextLost()) return;
     if (compilation.current === "initial" && gl.extensions.has("KHR_parallel_shader_compile")) {
       compilation.current = "pending";
+      const current = generation.current;
       // Compile just the opening view, after the world's animation has set its visibility.
       // Borrow drawables without reparenting them or adding the scene's lights twice.
       const visible = new Group();
@@ -27,7 +31,7 @@ function FirstFrame({ onReady, onSustainedSlowFrames }: FrameCallbacks) {
         if ("material" in object) visible.children.push(object);
       });
       const resume = () => {
-        if (mounted.current) {
+        if (generation.current === current) {
           compilation.current = "ready";
           invalidate();
         }
@@ -40,50 +44,65 @@ function FirstFrame({ onReady, onSustainedSlowFrames }: FrameCallbacks) {
     }
     if (compilation.current === "pending") return;
     shadowElapsed.current += delta;
-    if (shadowElapsed.current >= shadowInterval || frameloop !== "always") {
+    if (shadowElapsed.current >= shadowInterval || nextFrame.current === null) {
       gl.shadowMap.needsUpdate = true;
       shadowElapsed.current = 0;
     }
     gl.render(scene, camera);
-    if (nextFrame.current === null) nextFrame.current = requestAnimationFrame(onReady);
-    const window = sample.current;
-    if (frameloop !== "always" || document.hidden || delta > 2) {
-      window.elapsed = window.frames = 0;
-      window.slowWindows = 0;
-      return;
+    if (nextFrame.current === null) {
+      nextFrame.current = requestAnimationFrame(() => {
+        if (!gl.getContext().isContextLost()) onReadyChange(true);
+      });
     }
-    window.elapsed += delta;
-    window.frames++;
-    if (window.elapsed < 2) return;
-    const fps = window.frames / window.elapsed;
-    const ceiling = viewport.initialDpr;
-    window.slowWindows = viewport.dpr <= 0.75 && fps < 18 ? window.slowWindows + 1 : 0;
-    if (window.slowWindows === 3) onSustainedSlowFrames();
-    if (fps < 27 && viewport.dpr > 0.75) setDpr(Math.max(0.75, viewport.dpr - 0.25));
-    if (fps > 54 && viewport.dpr < ceiling) setDpr(Math.min(ceiling, viewport.dpr + 0.25));
-    window.elapsed = window.frames = 0;
   }, 1);
+
   useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
+    const canvas = renderer.domElement;
+    let recovery: number | undefined;
+    function resetFrame() {
+      generation.current++;
       compilation.current = "initial";
       if (nextFrame.current !== null) cancelAnimationFrame(nextFrame.current);
       nextFrame.current = null;
+    }
+    function lost(event: Event) {
+      event.preventDefault();
+      contextLost.current = true;
+      resetFrame();
+      onReadyChange(false);
+      clearTimeout(recovery);
+      recovery = window.setTimeout(onFailure, 8000);
+    }
+    function restored() {
+      clearTimeout(recovery);
+      contextLost.current = false;
+      renderer.shadowMap.autoUpdate = false;
+      invalidate();
+    }
+    canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", restored);
+    return () => {
+      clearTimeout(recovery);
+      resetFrame();
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", restored);
     };
-  }, []);
+  }, [renderer, invalidate, onReadyChange, onFailure]);
+
   return null;
 }
 
-export default function SceneCanvas({ children, onCreated, onReady, onSustainedSlowFrames, ...props }: ComponentProps<typeof Canvas> & FrameCallbacks) {
-  return <Canvas {...props} shadows={props.shadows === true ? "percentage" : props.shadows} dpr={isLiteDevice() ? 1 : props.dpr} onCreated={state => {
+export default function SceneCanvas({ children, onCreated, onReadyChange, onFailure, ...props }: ComponentProps<typeof Canvas> & FrameCallbacks) {
+  const dpr = scenePixelRatio();
+  return <Canvas {...props} gl={{ antialias: !isLiteDevice() || dpr < 1.75, powerPreference: "high-performance" }}
+    resize={{ scroll: false }} shadows={props.shadows === true ? "percentage" : props.shadows} dpr={dpr} onCreated={state => {
     state.gl.shadowMap.autoUpdate = false;
     state.gl.shadowMap.needsUpdate = true;
     onCreated?.(state);
   }}>
     <Suspense fallback={null}>
       {children}
-      <FirstFrame onReady={onReady} onSustainedSlowFrames={onSustainedSlowFrames} />
+      <RenderScene onReadyChange={onReadyChange} onFailure={onFailure} />
     </Suspense>
   </Canvas>;
 }

@@ -11,3 +11,13 @@ export function isLiteDevice() {
     (!!nav.deviceMemory && nav.deviceMemory <= 4)
   );
 }
+
+// Base the buffer budget on the display so mobile browser bars and frame rate
+// changes do not alter the pixel ratio during a walkthrough.
+export function scenePixelRatio() {
+  if (typeof window === "undefined") return 1;
+  const pixels = window.screen.width * window.screen.height;
+  const budget = isLiteDevice() ? 4_000_000 : 4_500_000;
+  const limit = Math.floor(Math.sqrt(budget / Math.max(1, pixels)) * 4) / 4;
+  return clamp(window.devicePixelRatio || 1, 1, clamp(limit, 1, 2));
+}

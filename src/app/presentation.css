@@ -19,6 +19,8 @@ body { margin: 0; background: var(--paper); }
   padding: 8px 14px; border-radius: 7px; background: var(--paper); color: var(--ink);
   box-shadow: var(--raised); font-size: 14px; white-space: nowrap; pointer-events: none;
 }
+.sceneRenderLayer { position: absolute; inset: 0; }
+.sceneLoading.sceneRetry { pointer-events: auto; cursor: pointer; border: 1px solid var(--line); }
 .sheetNav .navCta, .storyButton, .assemblyControls button {
   box-shadow: inset 0 1px 0 #ffffff30, 0 2px 3px #152e4529;
 }

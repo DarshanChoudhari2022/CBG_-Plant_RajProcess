@@ -8,6 +8,7 @@ import { MathUtils, Vector3 } from "three";
 import { useTractorModel } from "@/lib/sceneModels";
 import { useTractorOperator } from "@/lib/tourModels";
 import { rajTractor } from "@/lib/tractorDetails";
+import { scenePixelRatio } from "@/lib/sceneMath";
 
 type ViewProps = { expanded: boolean; zoom: number };
 
@@ -53,7 +54,7 @@ function TractorParts({ expanded, zoom }: ViewProps) {
 }
 
 export default function AssemblyView(props: ViewProps) {
-  return <Canvas frameloop="demand" dpr={[1, 1.5]} camera={{position:[7,4.7,7],fov:38}}
+  return <Canvas frameloop="demand" dpr={scenePixelRatio()} resize={{ scroll: false }} camera={{position:[7,4.7,7],fov:38}}
     fallback={<p>This device needs WebGL to display the tractor.</p>}>
     <color attach="background" args={["#e6e9e6"]} />
     <hemisphereLight args={["#fff9ed","#8c989b",2.3]} />
