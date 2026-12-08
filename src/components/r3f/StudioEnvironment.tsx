@@ -232,21 +232,21 @@ export function StudioEnvironment({
         intensity={1.78}
         color="#ffdcad"
         castShadow
-        shadow-mapSize-width={lite ? 512 : 1024}
-        shadow-mapSize-height={lite ? 512 : 1024}
+        shadow-mapSize-width={lite ? 512 : 2048}
+        shadow-mapSize-height={lite ? 512 : 2048}
         shadow-camera-left={-shadowBounds}
         shadow-camera-right={shadowBounds}
         shadow-camera-top={shadowBounds}
         shadow-camera-bottom={-shadowBounds}
         shadow-camera-near={1}
         shadow-camera-far={shadowBounds * 5}
-        shadow-bias={lite ? -0.001 : -0.0003}
-        shadow-normalBias={lite ? 0.06 : 0.025}
+        shadow-bias={lite ? -0.001 : -0.0002}
+        shadow-normalBias={lite ? 0.06 : 0.02}
       />
       <directionalLight
         ref={fillLightRef}
         position={[24, 14, -18]}
-        intensity={0.35}
+        intensity={0.42}
         color="#c6e4ff"
       />
       {dayCycle && (

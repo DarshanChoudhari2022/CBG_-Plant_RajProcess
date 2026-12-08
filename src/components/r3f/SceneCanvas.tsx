@@ -1,7 +1,8 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Frustum, Group, Matrix4, Sprite } from "three";
+import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
+import { ACESFilmicToneMapping, Frustum, Group, Matrix4, Sprite, SRGBColorSpace } from "three";
 import { isLiteDevice, scenePixelRatio } from "@/lib/sceneMath";
 import { Suspense, useLayoutEffect, useRef, type ComponentProps } from "react";
 
@@ -56,7 +57,9 @@ function RenderScene({ onReadyChange, onFailure }: FrameCallbacks) {
       gl.shadowMap.needsUpdate = true;
       shadowElapsed.current = 0;
     }
-    gl.render(scene, camera);
+    if (isLiteDevice()) {
+      gl.render(scene, camera);
+    }
     if (nextFrame.current === null) {
       nextFrame.current = requestAnimationFrame(() => {
         if (!gl.getContext().isContextLost()) onReadyChange(true);
@@ -102,15 +105,29 @@ function RenderScene({ onReadyChange, onFailure }: FrameCallbacks) {
 
 export default function SceneCanvas({ children, onCreated, onReadyChange, onFailure, ...props }: ComponentProps<typeof Canvas> & FrameCallbacks) {
   const dpr = scenePixelRatio();
-  return <Canvas {...props} gl={{ antialias: !isLiteDevice() || dpr < 1.75, powerPreference: "high-performance" }}
+  const lite = isLiteDevice();
+  return <Canvas {...props} gl={{ antialias: !lite || dpr < 1.75, powerPreference: "high-performance", toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1.06, outputColorSpace: SRGBColorSpace }}
     resize={{ scroll: false }} shadows={props.shadows === true ? "percentage" : props.shadows} dpr={dpr} onCreated={state => {
     state.gl.shadowMap.autoUpdate = false;
     state.gl.shadowMap.needsUpdate = true;
+    state.gl.toneMapping = ACESFilmicToneMapping;
+    state.gl.toneMappingExposure = 1.06;
     onCreated?.(state);
   }}>
     <Suspense fallback={null}>
       {children}
       <RenderScene onReadyChange={onReadyChange} onFailure={onFailure} />
+      {!lite && (
+        <EffectComposer multisampling={2} enableNormalPass={false}>
+          <Bloom
+            intensity={0.28}
+            luminanceThreshold={0.9}
+            luminanceSmoothing={0.28}
+            mipmapBlur
+          />
+          <Vignette offset={0.34} darkness={0.34} />
+        </EffectComposer>
+      )}
     </Suspense>
   </Canvas>;
 }
