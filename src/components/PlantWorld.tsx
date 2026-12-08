@@ -24,7 +24,6 @@ import {
 import {
   batchRigidFittings,
   addBoltedManway,
-  getBrushedSteelMaterial,
   addCagedLadder,
   addCatwalkAndHandrails,
   addCompressorSkid,
@@ -1054,31 +1053,68 @@ export function PlantWorld({
       };
     });
 
-    /* PFR Option */
+    /* PFR Option — Horizontal High-Solids Plug Flow Reactor with Integrated Gas Dome */
     const PF = new THREE.Group();
     PF.position.set(DX, 0, 0);
     PF.visible = false;
     root.add(PF);
     const PFL = 14.2,
       PFW = 5.6,
-      PFH = 4.6,
-      PFS = 3.0,
-      PFY = 2.4,
+      PFH = 4.4,
+      PFS = 2.9,
+      PFY = 2.15,
       PFX = [-4.9, -1.7, 1.7, 4.9];
-    box(PFL + 3.2, 0.3, PFW + 2.2, "#9aa29e", 0, 0.15, 0, PF);
-    box(PFL, PFH, 0.3, "#e4e7e4", 0, PFH / 2 + 0.3, -PFW / 2, PF);
+    // Concrete base plinth
+    box(PFL + 3.4, 0.3, PFW + 2.4, "#9aa29e", 0, 0.15, 0, PF);
+    // Back & end structural walls
+    box(PFL, PFH, 0.32, "#e4e7e4", 0, PFH / 2 + 0.3, -PFW / 2, PF);
     for (const sx of [-1, 1])
-      box(0.3, PFH, PFW, "#e4e7e4", (sx * PFL) / 2, PFH / 2 + 0.3, 0, PF);
-    box(PFL, 0.25, PFW, "#e4e7e4", 0, PFH + 0.42, 0, PF);
+      box(0.32, PFH, PFW, "#e4e7e4", (sx * PFL) / 2, PFH / 2 + 0.3, 0, PF);
+    // Top perimeter steel collar
+    box(PFL + 0.2, 0.26, PFW + 0.2, "#475569", 0, PFH + 0.42, 0, PF);
+    // Front cutaway sight glass & steel frame ribs
     const fwGlass = new THREE.Mesh(
-      new THREE.BoxGeometry(PFL, PFH, 0.1),
-      mat("#d9e6ea", { transparent: true, opacity: 0.28, depthWrite: false })
+      new THREE.BoxGeometry(PFL, PFH, 0.08),
+      mat("#d9e6ea", { transparent: true, opacity: 0.24, depthWrite: false })
     );
     fwGlass.position.set(0, PFH / 2 + 0.3, PFW / 2);
     PF.add(fwGlass);
-    box(PFL + 1.8, 0.14, PFW + 1.6, "#4f5559", 0, PFH + 2.08, 0, PF);
+    for (const rx of [-PFL / 2, -3.4, 0, 3.4, PFL / 2]) {
+      box(0.18, PFH + 0.2, 0.22, "#334155", rx, PFH / 2 + 0.35, PFW / 2 + 0.08, PF);
+    }
+    // Integrated arched biogas membrane dome seated directly on top of reactor
+    const pfrDomeMat = mat("#dce5e2", { roughness: 0.55, metalness: 0.06, side: THREE.DoubleSide });
+    const pfrDome = sh(
+      new THREE.Mesh(
+        new THREE.CylinderGeometry(PFW / 2, PFW / 2, PFL - 0.1, 24, 1, false, -PI / 2, PI),
+        pfrDomeMat
+      )
+    );
+    pfrDome.rotation.z = PI / 2;
+    pfrDome.scale.set(0.62, 1, 1);
+    pfrDome.position.set(0, PFH + 0.54, 0);
+    PF.add(pfrDome);
+    // Dome clamping straps & top biogas header
+    for (const sx of [-5.2, -1.8, 1.8, 5.2]) {
+      const strap = new THREE.Mesh(
+        new THREE.CylinderGeometry(PFW / 2 + 0.04, PFW / 2 + 0.04, 0.12, 24, 1, true, -PI / 2, PI),
+        mat("#334155", { roughness: 0.5, side: THREE.DoubleSide })
+      );
+      strap.rotation.z = PI / 2;
+      strap.scale.set(0.63, 1, 1);
+      strap.position.set(sx, PFH + 0.54, 0);
+      PF.add(strap);
+    }
+    tube(poly([[0, PFH + 2.25, 0], [0, PFH + 2.75, 0], [PFL / 2 + 0.4, PFH + 2.75, 0]]), 0.14, "#94a3b8", PF);
+    // Inlet high-solids feed screw / pump module on left & outlet/recirculation pipe on right
+    box(1.3, 1.5, 1.5, "#1d5fb8", -PFL / 2 - 0.9, 1.05, 0, PF);
+    cyl(0.32, 0.32, 1.2, "#475569", -PFL / 2 - 0.35, 1.5, 0, PF).rotation.z = PI / 2;
+    box(1.0, 1.3, 1.3, "#475569", PFL / 2 + 0.85, 0.95, 0, PF);
+    tube(poly([[PFL / 2 + 0.85, 1.2, 0], [PFL / 2 + 0.85, 0.5, -PFW / 2 - 0.6], [-PFL / 2 - 0.9, 0.5, -PFW / 2 - 0.6], [-PFL / 2 - 0.9, 1.0, 0]]), 0.1, "#64748b", PF);
+    // 4 Transverse paddle agitators with mounted external gearmotors
     const PFP = PFX.map((x) => {
-      box(0.7, 0.7, 0.6, "#2f4f8f", x, PFY + 0.3, PFW / 2 + 0.45, PF);
+      cyl(0.24, 0.24, 0.65, "#1e40af", x, PFY, PFW / 2 + 0.38, PF).rotation.x = PI / 2;
+      cyl(0.09, 0.09, PFW + 0.3, "#64748b", x, PFY, 0, PF).rotation.x = PI / 2;
       const g = new THREE.Group();
       g.position.set(x, PFY, 0);
       PF.add(g);
@@ -1086,8 +1122,8 @@ export function PlantWorld({
         const arm = new THREE.Group();
         arm.rotation.z = (b * PI) / 2 + 0.35;
         g.add(arm);
-        box(0.08, 1.95, 0.08, C.ink, 0, 1.0, 0, arm);
-        box(0.5, 0.18, 0.6, C.feed, 0, 1.95, 0, arm);
+        box(0.08, 1.75, 0.08, C.ink, 0, 0.9, 0, arm);
+        box(0.46, 0.16, 0.55, C.feed, 0, 1.75, 0, arm);
       }
       return g;
     });
@@ -1102,10 +1138,18 @@ export function PlantWorld({
     const U1 = 5.5, U2 = 9.5, U3 = 11.6;
     const sectionAngle = PI * 0.32;
     const sectionArc = 2 * PI - 2 * sectionAngle;
-    const steel = getBrushedSteelMaterial().clone();
-    steel.side = THREE.DoubleSide;
-    steel.metalness = 0.58;
-    steel.roughness = 0.42;
+    const silverSteel = new THREE.MeshStandardMaterial({
+      color: "#dce3e8",
+      metalness: 0.72,
+      roughness: 0.24,
+      side: THREE.DoubleSide,
+    });
+    const blueSteel = new THREE.MeshStandardMaterial({
+      color: "#1d5fb8",
+      metalness: 0.34,
+      roughness: 0.34,
+      side: THREE.DoubleSide,
+    });
     const MS_GROUP = new THREE.Group();
     root.add(MS_GROUP);
     const INNER: {
@@ -1114,25 +1158,26 @@ export function PlantWorld({
     }[] = [];
 
     const vessel = (r: number, h: number, x: number, z: number,
-      levels: number[], gasColor: string, liquidColor: string, parent: THREE.Group) => {
+      levels: number[], gasColor: string, liquidColor: string, parent: THREE.Group,
+      shellMat: THREE.Material = silverSteel) => {
       const body = new THREE.Group();
       body.position.set(x, 0, z);
       parent.add(body);
-      cyl(r + 0.14, r + 0.22, 0.28, "#636968", 0, 0.14, 0, body);
+      cyl(r + 0.14, r + 0.22, 0.28, "#8c969e", 0, 0.14, 0, body);
       const shell = (angle: number, arc: number) => {
-        const wall = sh(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true, angle, arc), steel));
+        const wall = sh(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true, angle, arc), shellMat));
         wall.position.y = h / 2;
         body.add(wall);
         return wall;
       };
       shell(sectionAngle, sectionArc);
       const front = shell(-sectionAngle, 2 * sectionAngle);
-      const head = sh(new THREE.Mesh(new THREE.SphereGeometry(r, 40, 12, 0, 2 * PI, 0, PI / 2), steel));
+      const head = sh(new THREE.Mesh(new THREE.SphereGeometry(r, 40, 12, 0, 2 * PI, 0, PI / 2), shellMat));
       head.scale.y = 0.48;
       head.position.y = h;
       body.add(head);
       for (const y of [0.34, h * 0.5, h - 0.08]) {
-        const seam = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 6, 48), steel);
+        const seam = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 6, 48), silverSteel);
         seam.rotation.x = PI / 2;
         seam.position.y = y;
         body.add(seam);
@@ -1145,9 +1190,10 @@ export function PlantWorld({
       INNER.push({ x, z, r, h, front, up: DUST(10, gasColor, 0.09), dn: DUST(12, liquidColor, 0.052) });
     };
 
-    vessel(1.6, 5, U1, 0, [], C.muted, C.sulfur, root);
+    // H2S Scrubbing column (U1) in Blue; both CO2 Scrubbing columns (U2, U3) in Silver
+    vessel(1.6, 5, U1, 0, [], C.muted, C.sulfur, root, blueSteel);
     cyl(0.7, 0.7, 2.4, "#3f8f4e", 3.4, 1.2, -3.6, root, null, 20);
-    vessel(0.9, 11, U2, 0, [3.6, 7.2, 10.4], "#9fcbd4", C.methane, MS_GROUP);
+    vessel(0.9, 11, U2, 0, [3.6, 7.2, 10.4], "#9fcbd4", C.methane, MS_GROUP, silverSteel);
     addCagedLadder(U2, 0, 10.6, -(0.9 + 0.32), PI, MS_GROUP);
     board(
       brandTex("METHASCRUB™", null, { w: 1024, h: 256, nologo: true }),
@@ -1159,7 +1205,7 @@ export function PlantWorld({
       0,
       MS_GROUP
     );
-    vessel(0.7, 9, U3, -2.2, [4.2, 8.3], "#c9d3d1", C.methane, MS_GROUP);
+    vessel(0.7, 9, U3, -2.2, [4.2, 8.3], "#c9d3d1", C.methane, MS_GROUP, silverSteel);
     box(2.4, 1.3, 1.5, C.card, 8.6, 0.65, -4.6, MS_GROUP);
     const CW = poly([
       [8.6, 1.3, -4.0],
