@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Group } from "three";
+import { Frustum, Group, Matrix4, Sprite } from "three";
 import { isLiteDevice, scenePixelRatio } from "@/lib/sceneMath";
 import { Suspense, useLayoutEffect, useRef, type ComponentProps } from "react";
 
@@ -24,11 +24,19 @@ function RenderScene({ onReadyChange, onFailure }: FrameCallbacks) {
     if (compilation.current === "initial" && gl.extensions.has("KHR_parallel_shader_compile")) {
       compilation.current = "pending";
       const current = generation.current;
-      // Compile just the opening view, after the world's animation has set its visibility.
+      // Compile the opening view, after the camera and world animation have updated.
       // Borrow drawables without reparenting them or adding the scene's lights twice.
+      scene.updateMatrixWorld();
+      camera.updateMatrixWorld();
+      const frustum = new Frustum().setFromProjectionMatrix(
+        new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      );
       const visible = new Group();
       scene.traverseVisible(object => {
-        if ("material" in object) visible.children.push(object);
+        if (!("material" in object) || !object.layers.test(camera.layers)) return;
+        if (!object.frustumCulled || (object instanceof Sprite
+          ? frustum.intersectsSprite(object)
+          : frustum.intersectsObject(object))) visible.children.push(object);
       });
       const resume = () => {
         if (generation.current === current) {

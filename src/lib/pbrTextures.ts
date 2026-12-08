@@ -1,6 +1,6 @@
 import * as THREE from "three";
+import { TOUR_MATERIALS, type TourSurface } from "./sceneAssets";
 
-type Surface = "grass" | "concrete" | "asphalt" | "soil" | "steel";
 interface SurfaceMaps {
   map: THREE.Texture;
   normalMap: THREE.Texture;
@@ -28,13 +28,12 @@ function surfaceTexture(url: string) {
 }
 
 // Photo-scanned color, OpenGL normal and microsurface roughness from Poly Haven.
-export function createTerrainPBR(kind: Surface, repeat: number, verticalRepeat = repeat): SurfaceMaps {
-  const folder = "/materials/tour";
-  const key = `${folder}/${kind}/${repeat}/${verticalRepeat}`;
+export function createTerrainPBR(kind: TourSurface, repeat: number, verticalRepeat = repeat): SurfaceMaps {
+  const key = `${kind}/${repeat}/${verticalRepeat}`;
   const cached = sets.get(key);
   if (cached) return cached;
   function load(channel: string) {
-    const texture = surfaceTexture(`${folder}/${kind}-${channel}.webp`);
+    const texture = surfaceTexture(`${TOUR_MATERIALS}/${kind}-${channel}.webp`);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(repeat, verticalRepeat);
     texture.anisotropy = 4;

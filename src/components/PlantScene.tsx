@@ -454,6 +454,7 @@ export function PlantScene() {
           <div className="plantFrame">
             <div className="plantViewport" data-lenis-prevent={inspecting && access.mode === "live" || undefined}>
             <SceneViewport preview={stagePreview} previewAlt={STAGE_NAMES[curStage]} access={access} preload={loadWorld}
+              surfaces={["grass", "soil", "asphalt", "concrete"]}
               frameloop={visible ? "always" : "demand"}
               shadows
               camera={{ position: [-27, 17, 26], fov: 40, near: 0.3, far: 700 }}

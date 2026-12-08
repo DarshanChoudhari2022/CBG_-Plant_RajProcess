@@ -38,6 +38,7 @@ export function FeedsSection() {
         <InspectionToggle active={inspecting && access.mode === "live"} available={access.mode !== "unavailable"} onChange={next => { if (next) access.load(); setInspecting(next); }} />
         <div className="feedCanvas">
         <SceneViewport preview="/images/feeds-preview.webp" previewAlt="Six feedstocks delivered to the CBG plant" priorityPreview access={access} preload={loadWorld}
+              surfaces={["grass", "soil", "concrete"]}
               frameloop={visible ? "always" : "demand"}
           shadows
           camera={{ position: [0, 16, 30], fov: 34, near: 0.3, far: 500 }}

@@ -45,6 +45,7 @@ import { screwFlight } from "@/lib/screwFlight";
 import { bulkPileGeometry } from "@/lib/bulkPile";
 import { strawSurface } from "@/lib/strawSurface";
 import { napierClumpGeometry } from "@/lib/napierClump";
+import { createMixerSupportGeometry } from "@/lib/plantMixerSupports";
 import { BoundaryTrees } from "./r3f/BoundaryTrees";
 import { SceneLabel } from "./r3f/SceneLabel";
 
@@ -496,6 +497,17 @@ export function PlantWorld({
     const MS = "#4a5a63",
       HRC = "#e0b000";
 
+    const mixerSupports = new Map<string, THREE.Matrix4[]>();
+    const supportPose = new THREE.Object3D();
+    const mixerSupport = (w: number, h: number, d: number, color: string, x: number, y: number, z: number) => {
+      supportPose.scale.set(w, h, d);
+      supportPose.position.set(x, y, z);
+      supportPose.updateMatrix();
+      let instances = mixerSupports.get(color);
+      if (!instances) mixerSupports.set(color, instances = []);
+      instances.push(supportPose.matrix.clone());
+    };
+
     function mixTank(
       x: number,
       z: number,
@@ -559,20 +571,20 @@ export function PlantWorld({
         bz = R + 0.3;
       for (const dx of [-0.6, 0.6])
         for (const dz of [-bz, bz])
-          box(0.16, fy, 0.16, MS, x + dx, fy / 2, z + dz, root);
+          mixerSupport(0.16, fy, 0.16, MS, x + dx, fy / 2, z + dz);
       for (const dx of [-0.6, 0.6])
-        box(0.14, 0.2, bz * 2 + 0.2, MS, x + dx, fy + 0.1, z, root);
+        mixerSupport(0.14, 0.2, bz * 2 + 0.2, MS, x + dx, fy + 0.1, z);
       for (const dz of [-bz, bz])
-        box(1.36, 0.18, 0.14, MS, x, fy + 0.1, z + dz, root);
-      box(1.36, 0.05, 1.5, "#6d7a80", x, fy + 0.22, z, root);
+        mixerSupport(1.36, 0.18, 0.14, MS, x, fy + 0.1, z + dz);
+      mixerSupport(1.36, 0.05, 1.5, "#6d7a80", x, fy + 0.22, z);
       for (const dx of [-0.66, 0.66])
         for (const dz of [-0.72, 0.72])
-          box(0.04, 0.75, 0.04, HRC, x + dx, fy + 0.6, z + dz, root);
+          mixerSupport(0.04, 0.75, 0.04, HRC, x + dx, fy + 0.6, z + dz);
       for (const dz of [-0.72, 0.72])
-        box(1.36, 0.04, 0.04, HRC, x, fy + 0.96, z + dz, root);
+        mixerSupport(1.36, 0.04, 0.04, HRC, x, fy + 0.96, z + dz);
       for (const dx of [-0.66, 0.66])
-        box(0.04, 0.04, 1.48, HRC, x + dx, fy + 0.96, z, root);
-      box(0.5, 0.4, 0.5, C.ink, x, fy + 0.45, z, root);
+        mixerSupport(0.04, 0.04, 1.48, HRC, x + dx, fy + 0.96, z);
+      mixerSupport(0.5, 0.4, 0.5, C.ink, x, fy + 0.45, z);
       cyl(0.2, 0.2, 0.6, "#2f6f8f", x, fy + 0.95, z, root, null, 16);
       cyl(0.22, 0.22, 0.08, C.ink, x, fy + 1.27, z, root, null, 16);
 
@@ -606,6 +618,14 @@ export function PlantWorld({
       FTR = 1.8,
       FTH = 3.1;
     const ftSw = mixTank(FTX, 0, FTR, FTH, C.soil, CUT);
+    const supportGeometry = createMixerSupportGeometry();
+    for (const [color, matrices] of mixerSupports) {
+      const supports = sh(new THREE.InstancedMesh(supportGeometry, mat(color), matrices.length));
+      supports.name = "Mixer platform supports";
+      matrices.forEach((matrix, i) => supports.setMatrixAt(i, matrix));
+      supports.computeBoundingSphere();
+      root.add(supports);
+    }
     const FP = TZ.map((z) =>
       z === 0
         ? poly([

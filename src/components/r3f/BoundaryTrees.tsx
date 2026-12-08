@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D } from "three";
 import { useTourModel } from "@/lib/tourModels";
+import { TOUR_TREE } from "@/lib/sceneAssets";
 import { isLiteDevice } from "@/lib/sceneMath";
 
 export interface TreePose { x: number; y: number; z: number; height: number; width: number; yaw: number }
@@ -20,7 +21,7 @@ function yardTrees(): TreePose[] {
 }
 
 export function BoundaryTrees({ placements }: { placements?: TreePose[] }) {
-  const tree = useTourModel("/models/tour-tree.glb");
+  const tree = useTourModel(TOUR_TREE);
   const grove = useMemo(() => {
     const group = new Group();
     group.name = "Field boundary trees";
