@@ -160,7 +160,7 @@ export function PlantScene() {
   const digesterSuffix = (curStage === 1 || curStage === 7) && digType === "pfr" ? "-pfr" : "";
   const upgradingSuffix = (curStage === 2 || curStage === 7) && gasType === "mb" ? "-mb" : "";
   const stagePreview = curStage === 0
-    ? undefined
+    ? "/images/scene-preview.webp"
     : `/images/tour/scene-${curStage + 1}${digesterSuffix}${upgradingSuffix}.webp`;
   const equipmentIds = STAGE_EQUIPMENT[curStage].map(id =>
     id === "pd" && digType === "pfr" ? "pfr" :
@@ -455,7 +455,7 @@ export function PlantScene() {
           </aside>
           <div className="plantFrame">
             <div className="plantViewport" data-lenis-prevent={inspecting && access.mode === "live" || undefined}>
-            <SceneViewport preview={stagePreview} previewAlt={STAGE_NAMES[curStage]} access={access} preload={loadWorld}
+            <SceneViewport preview={stagePreview} previewAlt={STAGE_NAMES[curStage]} priorityPreview access={access} preload={loadWorld}
               surfaces={["grass", "soil", "asphalt", "concrete"]}
               frameloop={visible ? "always" : "demand"}
               shadows
