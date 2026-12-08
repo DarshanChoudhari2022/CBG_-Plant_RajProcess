@@ -1776,17 +1776,33 @@ export function PlantWorld({
     const fieldDummy = new THREE.Object3D();
 
     const returnRoute = new THREE.CatmullRomCurve3([
-      V3(4,0.3,20.6), V3(-6,0.3,18.6), V3(-20,0.3,14.5), V3(-31,0.3,9.6), V3(-35.8,0.3,1.8),
+      V3(6, 0, 21.8),
+      V3(-2.5, 0, 21.8),
+      V3(-8, 0, 20.6),
+      V3(-8, 0, 18.0),
+      V3(-8, 0, 14.5),
+      V3(-15, 0, 11.8),
+      V3(-25.5, 0, 8.6),
+      V3(-32.5, 0, 5.2),
+      V3(-35.2, 0, 4.2),
     ]);
-    const returnLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(returnRoute.getSpacedPoints(140)),
-      new THREE.LineDashedMaterial({ color: C.napier, dashSize: 0.6, gapSize: 0.4 }));
-    returnLine.computeLineDistances();
-    root.add(returnLine);
-    const returningNapier = BITS(14, C.napier, 0.32, 0.16, 0.32);
 
-    // Napier Haulage Tractor + Forage Trailer travelling along returnRoute back to plant feed yard
+    // Napier Unloading Hopper + Inclined Belt Conveyor at the feed yard
+    box(2.2, 0.9, 1.8, "#475569", -35.2, 0.45, 2.7, root);
+    box(1.9, 0.12, 1.5, C.napier, -35.2, 0.92, 2.7, root);
+    belt(-35.2, 0.75, -34.6, 1.5, 2.7, 0.8);
+    const unloadChop = BITS(10, C.napier, 0.22, 0.14, 0.22);
+    const unloadCurve = poly([
+      [-35.2, 0.95, 2.7],
+      [-34.6, 1.65, 0.8],
+    ]);
+
+    // Napier Haulage Tractor (with suspension physics) + Articulated Forage Trailer
     const returnHauler = new THREE.Group();
     root.add(returnHauler);
+    const returnTrailerGroup = new THREE.Group();
+    root.add(returnTrailerGroup);
+    const haulerSusp = createSuspensionState();
     const haulerWheels: THREE.Object3D[] = [];
     // Tractor body (facing +X)
     box(1.9, 0.45, 0.95, "#1d5fb8", 0.15, 0.65, 0, returnHauler);
@@ -1805,20 +1821,17 @@ export function PlantWorld({
       returnHauler.add(w);
       haulerWheels.push(w);
     });
-    // Forage trailer hitched behind tractor
-    const haulerTrailer = new THREE.Group();
-    haulerTrailer.position.set(-2.55, 0, 0);
-    returnHauler.add(haulerTrailer);
-    box(0.95, 0.08, 0.1, C.ink, 1.25, 0.48, 0, haulerTrailer);
-    box(2.3, 0.14, 1.48, C.ink, 0, 0.52, 0, haulerTrailer);
-    box(2.2, 0.78, 1.4, "#d8dfe2", 0, 0.98, 0, haulerTrailer);
-    // Chopped green Napier load inside trailer
-    box(2.05, 0.34, 1.26, C.napier, 0, 1.46, 0, haulerTrailer);
-    box(1.55, 0.2, 0.96, "#5f9c32", 0, 1.66, 0, haulerTrailer);
+    // Articulated forage trailer (tracks behind tractor along returnRoute)
+    box(0.95, 0.08, 0.1, C.ink, 1.25, 0.48, 0, returnTrailerGroup);
+    box(2.3, 0.14, 1.48, C.ink, 0, 0.52, 0, returnTrailerGroup);
+    box(2.2, 0.78, 1.4, "#d8dfe2", 0, 0.98, 0, returnTrailerGroup);
+    // Chopped green Napier load inside trailer + belt floor
+    box(2.05, 0.34, 1.26, C.napier, 0, 1.46, 0, returnTrailerGroup);
+    box(1.55, 0.2, 0.96, "#5f9c32", 0, 1.66, 0, returnTrailerGroup);
     [-0.82, 0.82].forEach((wz) => {
       const w = makeTrolleyWheel(0.38, 0.24);
       w.position.set(-0.1, 0.38, wz);
-      haulerTrailer.add(w);
+      returnTrailerGroup.add(w);
       haulerWheels.push(w);
     });
 
@@ -1831,7 +1844,7 @@ export function PlantWorld({
       ...INNER.map(vessel => vessel.front), ...g1, ...g2, ...g3, ...g3m, ...g3b,
       xvValve.handwheel, xvValve.indicator, flare.flame, fw, needle, hoseM, TK,
       ...TW0.map(wheel => wheel.g), fom, liq, T1Group, T2Group, beaterDrum, wetTrail,
-      ...spreaderWheels, ...sprayerWheels, returnHauler, ...haulerWheels,
+      ...spreaderWheels, ...sprayerWheels, returnHauler, returnTrailerGroup, ...haulerWheels,
     ]));
 
     /* Hotspots */
@@ -1935,15 +1948,38 @@ export function PlantWorld({
         unl = clamp((dp - 0.72) / 0.26) * NC;
       let st = B.findIndex((b, i) => i < 8 && p < B[i + 1]);
       if (st < 0) st = 7;
-      returnLine.visible = st >= 6;
-      along(returningNapier, returnRoute, tt, 0.06, returnLine.visible);
-      returnHauler.visible = st >= 6;
-      if (returnHauler.visible) {
-        const hq = (((tt * 0.065) % 1) + 1) % 1;
+      const showHauler = st >= 6;
+      returnHauler.visible = showHauler;
+      returnTrailerGroup.visible = showHauler;
+      along(unloadChop, unloadCurve, tt, 0.32, showHauler);
+      if (showHauler) {
+        const hq = (((tt * 0.055) % 1) + 1) % 1;
+        const tq = Math.max(0, hq - 0.048);
         const hPos = returnRoute.getPointAt(hq);
         const hTan = returnRoute.getTangentAt(hq);
-        returnHauler.position.set(hPos.x, 0.04, hPos.z);
-        returnHauler.rotation.y = Math.atan2(-hTan.z, hTan.x);
+        const tPos = returnRoute.getPointAt(tq);
+        const tTan = returnRoute.getTangentAt(tq);
+        const hYaw = Math.atan2(-hTan.z, hTan.x);
+        const tYaw = Math.atan2(-tTan.z, tTan.x);
+        const sState = stepVehiclePhysics(
+          haulerSusp,
+          hPos.x,
+          hPos.z,
+          hYaw,
+          dt,
+          tt,
+          {
+            y: 0.03,
+            pitch: 0,
+            roll: 0,
+            surface: hPos.z <= 18 ? "asphalt" : "soil",
+            bumpiness: hPos.z <= 18 ? 0.01 : 0.018,
+          }
+        );
+        returnHauler.position.set(hPos.x, 0.04 + sState.yOffset, hPos.z);
+        returnHauler.rotation.set(sState.roll, hYaw, sState.pitch);
+        returnTrailerGroup.position.set(tPos.x, 0.04 + sState.yOffset * 0.6, tPos.z);
+        returnTrailerGroup.rotation.set(sState.roll * 0.5, tYaw, sState.pitch * 0.5);
         haulerWheels.forEach((w) => {
           w.rotation.z -= dt * 4.2;
         });
