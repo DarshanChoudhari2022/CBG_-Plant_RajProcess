@@ -1776,25 +1776,27 @@ export function PlantWorld({
     const fieldDummy = new THREE.Object3D();
 
     const returnRoute = new THREE.CatmullRomCurve3([
-      V3(6, 0, 21.8),
-      V3(-2.5, 0, 21.8),
-      V3(-8, 0, 20.6),
+      V3(12, 0, 19.6),
+      V3(-2, 0, 19.6),
+      V3(-8, 0, 19.6),
       V3(-8, 0, 18.0),
-      V3(-8, 0, 14.5),
-      V3(-15, 0, 11.8),
-      V3(-25.5, 0, 8.6),
-      V3(-32.5, 0, 5.2),
-      V3(-35.2, 0, 4.2),
+      V3(-8, 0, 14.6),
+      V3(-18, 0, 14.6),
+      V3(-30, 0, 14.6),
+      V3(-37.8, 0, 13.8),
+      V3(-39.0, 0, 10.5),
+      V3(-39.0, 0, 5.5),
+      V3(-39.0, 0, 2.8),
     ]);
 
-    // Napier Unloading Hopper + Inclined Belt Conveyor at the feed yard
-    box(2.2, 0.9, 1.8, "#475569", -35.2, 0.45, 2.7, root);
-    box(1.9, 0.12, 1.5, C.napier, -35.2, 0.92, 2.7, root);
-    belt(-35.2, 0.75, -34.6, 1.5, 2.7, 0.8);
+    // Napier Unloading Hopper + Inclined Belt Conveyor at west end of Line 2 (collision-free)
+    box(2.0, 0.9, 1.8, "#475569", -39.0, 0.45, 0.8, root);
+    box(1.7, 0.12, 1.5, C.napier, -39.0, 0.92, 0.8, root);
+    belt(-38.4, 0.75, -34.6, 0.75, 0.8, 0.8);
     const unloadChop = BITS(10, C.napier, 0.22, 0.14, 0.22);
     const unloadCurve = poly([
-      [-35.2, 0.95, 2.7],
-      [-34.6, 1.65, 0.8],
+      [-38.4, 0.95, 0.8],
+      [-34.6, 0.95, 0.8],
     ]);
 
     // Napier Haulage Tractor (with suspension physics) + Articulated Forage Trailer
