@@ -12,7 +12,7 @@ const SceneCanvas = lazy(loadCanvas);
 
 export function SceneViewport({ access, preload, surfaces, preview, previewAlt, priorityPreview = false, frameloop, ...props }: ComponentProps<typeof Canvas> & {
   access: ReturnType<typeof useSceneAccess>;
-  preview: string;
+  preview?: string;
   previewAlt: string;
   priorityPreview?: boolean;
   preload: () => Promise<unknown>;
@@ -46,6 +46,7 @@ export function SceneViewport({ access, preload, surfaces, preview, previewAlt, 
   }, [active, live, mobileBudget]);
 
   const shown = mounted && ready;
+  const loading = (live && active) || (!preview && access.mode === "waiting");
   return <>
     {live && <link rel="preload" as="fetch" crossOrigin="anonymous" href={TOUR_TRACTOR} fetchPriority="high" />}
     {live && <link rel="preload" as="fetch" crossOrigin="anonymous" href={TOUR_OPERATOR} />}
@@ -60,10 +61,11 @@ export function SceneViewport({ access, preload, surfaces, preview, previewAlt, 
     </div>}
     {!shown && <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="scenePreview" src={preview} alt={previewAlt}
+      {preview && <img className="scenePreview" src={preview} alt={previewAlt}
         loading={priorityPreview ? "eager" : "lazy"}
-        fetchPriority={priorityPreview ? "high" : "auto"} decoding="async" />
-      {live && active && <span className="sceneLoading" role="status">Loading 3D view…</span>}
+        fetchPriority={priorityPreview ? "high" : "auto"} decoding="async" />}
+      {loading && <span className="sceneLoading" role="status">Loading 3D view…</span>}
+      {!preview && access.mode === "preview" && <button type="button" className="sceneLoading sceneRetry" onClick={access.load}>Load 3D view</button>}
       {access.mode === "unavailable" && <button type="button" className="sceneLoading sceneRetry" onClick={() => {
         setReady(false);
         access.load();

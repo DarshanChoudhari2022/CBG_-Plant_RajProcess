@@ -159,7 +159,9 @@ export function PlantScene() {
   const illustratedOverview = curStage === 7 && (access.mode === "preview" || access.mode === "unavailable") && digType === "cstr" && gasType === "ms";
   const digesterSuffix = (curStage === 1 || curStage === 7) && digType === "pfr" ? "-pfr" : "";
   const upgradingSuffix = (curStage === 2 || curStage === 7) && gasType === "mb" ? "-mb" : "";
-  const stagePreview = `/images/tour/scene-${curStage + 1}${digesterSuffix}${upgradingSuffix}.webp`;
+  const stagePreview = curStage === 0
+    ? undefined
+    : `/images/tour/scene-${curStage + 1}${digesterSuffix}${upgradingSuffix}.webp`;
   const equipmentIds = STAGE_EQUIPMENT[curStage].map(id =>
     id === "pd" && digType === "pfr" ? "pfr" :
     id === "scrub" && gasType === "mb" ? "memb" : id
