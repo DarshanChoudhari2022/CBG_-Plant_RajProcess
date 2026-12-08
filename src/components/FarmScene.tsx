@@ -256,7 +256,7 @@ export function FarmScene() {
 
           <InspectionToggle active={inspecting && access.mode === "live"} available={access.mode !== "unavailable"} onChange={next => { if (next) access.load(); setInspecting(next); }} />
           <div className="canvasWrap" data-lenis-prevent={inspecting && access.mode === "live" || undefined}>
-            <SceneViewport preview={`/images/tour/farm-${curF + 1}.webp`} previewAlt={FUNITS[curF]} access={access} preload={loadWorld}
+            <SceneViewport preview="/images/farm-preview.webp" previewAlt={FUNITS[curF]} priorityPreview access={access} preload={loadWorld}
               surfaces={["grass", "soil", "asphalt"]}
               frameloop={visible ? "always" : "demand"}
               shadows
