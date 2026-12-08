@@ -1,0 +1,14 @@
+# Watertight Napier Forage Trailer generated via Sculta (sculta-3d)
+chassis = box(2.35, 1.44, 0.14, z0=0.45)
+  | add(box(0.95, 0.10, 0.10, at=(1.35, 0, 0.48)))
+  | mat("steel_chassis", color=(0.10, 0.16, 0.20), metallic=0.65, roughness=0.42)
+
+bed = box(2.24, 1.38, 0.74, z0=0.59)
+  | cut(box(2.10, 1.24, 0.68, z0=0.67))
+  | add(box(0.06, 0.05, 0.72, at=[(-0.95 + i * 0.633, -0.70, 0.96) for i in range(4)]))
+  | add(box(0.06, 0.05, 0.72, at=[(-0.95 + i * 0.633, 0.70, 0.96) for i in range(4)]))
+  | bevel(edges="outer_rim", width=0.015)
+  | mat("trailer_body", color=(0.84, 0.88, 0.89), metallic=0.32, roughness=0.40)
+
+axle = cyl(0.055, 1.56, axis=y, at=(-0.1, 0, 0.38))
+  | mat("axle_steel", color=(0.16, 0.20, 0.22), metallic=0.75, roughness=0.35)

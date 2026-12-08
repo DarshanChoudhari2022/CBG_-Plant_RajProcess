@@ -4,6 +4,7 @@ import { useInspectionCamera } from "./r3f/useInspectionCamera";
 import { makeTireTreads } from "@/lib/threeKit";
 
 import { Suspense, useEffect, useMemo, useRef } from "react";
+import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import {
@@ -57,20 +58,36 @@ const overviewLabels: [string, [number, number, number]][] = [
 
 // Attach optional vehicle detail after the plant itself can draw its first frame.
 type VehicleSlot = { parent: THREE.Group; vehicle?: ReturnType<typeof makeVehicle>; scale: number };
-function PlantTractors({ slots }: { slots: VehicleSlot[] }) {
+function PlantTractors({
+  slots,
+  trailerParent,
+}: {
+  slots: VehicleSlot[];
+  trailerParent: THREE.Group;
+}) {
   const source = useTourTractor();
+  const trailerGltf = useGLTF("/models/forage-trailer.glb");
   useEffect(() => {
     for (const slot of slots) {
       slot.vehicle = makeVehicle(source, slot.scale);
       slot.parent.add(slot.vehicle.model);
     }
+    const trailerModel = trailerGltf.scene.clone(true);
+    trailerModel.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+    trailerParent.add(trailerModel);
     return () => {
       for (const slot of slots) {
         slot.vehicle?.model.removeFromParent();
         slot.vehicle = undefined;
       }
+      trailerModel.removeFromParent();
     };
-  }, [source, slots]);
+  }, [source, slots, trailerGltf, trailerParent]);
   return null;
 }
 
@@ -1817,16 +1834,13 @@ export function PlantWorld({
     const harvestSpray = BITS(12, C.napier, 0.18, 0.12, 0.18);
     returnHauler.add(harvestSpray);
     const harvestCurve = poly([[0.95, 1.45, 0.55], [0.2, 2.35, 0.25], [-1.6, 1.55, 0]]);
-    // Articulated forage trailer (tracks behind tractor along returnRoute)
-    box(0.95, 0.08, 0.1, C.ink, 1.25, 0.48, 0, returnTrailerGroup);
-    box(2.3, 0.14, 1.48, C.ink, 0, 0.52, 0, returnTrailerGroup);
-    box(2.2, 0.78, 1.4, "#d8dfe2", 0, 0.98, 0, returnTrailerGroup);
+    // Articulated forage trailer body is loaded from Sculta-generated /models/forage-trailer.glb
     // Chopped green Napier load inside trailer (scales up smoothly during field collection)
     const napierLoadGroup = new THREE.Group();
-    napierLoadGroup.position.set(0, 1.3, 0);
+    napierLoadGroup.position.set(0, 1.25, 0);
     returnTrailerGroup.add(napierLoadGroup);
-    box(2.05, 0.34, 1.26, C.napier, 0, 0.16, 0, napierLoadGroup);
-    box(1.55, 0.22, 0.96, "#5f9c32", 0, 0.36, 0, napierLoadGroup);
+    box(1.98, 0.34, 1.18, C.napier, 0, 0.16, 0, napierLoadGroup);
+    box(1.5, 0.22, 0.9, "#5f9c32", 0, 0.36, 0, napierLoadGroup);
     [-0.82, 0.82].forEach((wz) => {
       const w = makeTrolleyWheel(0.38, 0.24);
       w.position.set(-0.1, 0.38, wz);
@@ -2276,7 +2290,7 @@ export function PlantWorld({
       }
     };
 
-    return { root, step, vehicles: [loaderSlot, spreaderSlot, sprayerSlot, haulerSlot], napierLabelAnchor };
+    return { root, step, vehicles: [loaderSlot, spreaderSlot, sprayerSlot, haulerSlot], napierLabelAnchor, returnTrailerGroup };
   }, [mud, markerRefs]);
 
   const warmedEngine = useRef<THREE.Group | null>(null);
@@ -2322,7 +2336,7 @@ export function PlantWorld({
         fogFar={300}
       />
       <primitive ref={rootGroupRef} object={engine.root} />
-      <Suspense fallback={null}><PlantTractors slots={engine.vehicles} /></Suspense>
+      <Suspense fallback={null}><PlantTractors slots={engine.vehicles} trailerParent={engine.returnTrailerGroup} /></Suspense>
       {stage === 1 && digType === "cstr" && <>
         <SceneLabel position={[-10, 11.4, 0]} className="plantCallout" text="Central agitator" />
         <SceneLabel position={[-6.6, 0.9, -4]} className="plantCallout" text="+ 4 submersible mixers" />
