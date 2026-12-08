@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { brandTex, clamp, isLiteDevice, lerp, ss } from "@/lib/threeKit";
 import { createTerrainPBR } from "@/lib/pbrTextures";
 import { timberGrain } from "@/lib/timber";
+import { makeTrolleyWheel, trolleyAxle } from "@/lib/tractorDetails";
 import { animateCutPulse3D } from "@/lib/anime3d";
 import {
   createSuspensionState,
@@ -235,6 +236,8 @@ export function FarmWorld({
   const foragePile = useMemo(() => bulkPileGeometry(1,1,1,4), []);
   const tiller = useRef<THREE.Group>(null);
   const wheelRefs = useRef<{ g: THREE.Group | null; r: number }[]>([]);
+  const trailerWheels = useMemo(() => [-1,1].map(() => makeTrolleyWheel(0.43,0.25)), []);
+  const axle = useMemo(() => trolleyAxle(1.62,0.49), []);
   const discRefs = useRef<(THREE.Mesh | null)[]>([]);
   const lstripRefs = useRef<(THREE.Mesh | null)[]>([]);
 
@@ -496,11 +499,13 @@ export function FarmWorld({
         lastX.current === null
           ? 0
           : Math.hypot(px - lastX.current, pz - lastZ.current);
+      const travel = lastX.current === null ? 0 :
+        (px - lastX.current) * Math.cos(rig.rotation.y) - (pz - lastZ.current) * Math.sin(rig.rotation.y);
       lastX.current = px;
       lastZ.current = pz;
 
       wheelRefs.current.forEach((w) => {
-        if (w.g) w.g.rotation.z -= dist / w.r;
+        if (w.g && dist < 2) w.g.rotation.z -= travel / (w.r * 0.78);
       });
       discRefs.current.forEach((d) => {
         if (d) d.rotation.z -= dist / 0.26;
@@ -836,22 +841,6 @@ export function FarmWorld({
           ))}
           <group ref={headlightMount} position={[3.1, 1.25, 0]} />
 
-          {/* Farmer seated inside cab */}
-          <group position={[-0.64, -0.34, 0]}>
-            <mesh position={[0, 1.76, 0]} castShadow>
-              <boxGeometry args={[0.24, 0.36, 0.34]} />
-              <meshStandardMaterial color="#f3efe4" roughness={0.85} />
-            </mesh>
-            <mesh position={[0.03, 2.06, 0]} castShadow>
-              <sphereGeometry args={[0.1, 14, 10]} />
-              <meshStandardMaterial color="#8a5a3c" roughness={0.75} />
-            </mesh>
-            <mesh position={[0, 2.17, 0]} castShadow>
-              <boxGeometry args={[0.16, 0.065, 0.2]} />
-              <meshStandardMaterial color="#ffffff" roughness={0.85} />
-            </mesh>
-          </group>
-
           {/* 5 Realistic Land-Prep Implements */}
           {/* 0: Land Leveller (A-frame 3-point hitch + angled scraper blade + side skids) */}
           <group
@@ -1079,18 +1068,14 @@ export function FarmWorld({
 
           {/* Trailer */}
           <group ref={trlRef} visible={false}>
+            <mesh geometry={axle} position={[-4.42,0.43,0]} castShadow>
+              <meshStandardMaterial color="#485050" metalness={0.66} roughness={0.63} />
+            </mesh>
             {[-1, 1].map(side => <group key={side}>
               <group position={[-4.42, 0.43, side * 0.81]} ref={el => {
                 wheelRefs.current[side === 1 ? 0 : 1] = { g: el, r: 0.43 };
               }}>
-                <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-                  <cylinderGeometry args={[0.43, 0.43, 0.25, 32]} />
-                  <meshStandardMaterial color="#27282a" roughness={0.93} />
-                </mesh>
-                <mesh rotation={[Math.PI / 2, 0, 0]}>
-                  <cylinderGeometry args={[0.20, 0.20, 0.27, 20]} />
-                  <meshStandardMaterial color="#8f9896" metalness={0.7} roughness={0.44} />
-                </mesh>
+                <primitive object={trailerWheels[side === 1 ? 1 : 0]} />
               </group>
               {[-5.58, -4.72, -3.88, -3.02].map(x => <mesh key={x} position={[x, 1.38, side * 0.89]} castShadow>
                 <boxGeometry args={[0.055, 0.76, 0.06]} />

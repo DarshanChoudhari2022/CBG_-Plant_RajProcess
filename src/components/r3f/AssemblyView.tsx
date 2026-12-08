@@ -6,12 +6,15 @@ import { Environment, OrbitControls } from "@react-three/drei";
 import { animate, stagger } from "animejs";
 import { MathUtils, Vector3 } from "three";
 import { useTractorModel } from "@/lib/sceneModels";
+import { useTractorOperator } from "@/lib/tourModels";
+import { rajTractor } from "@/lib/tractorDetails";
 
 type ViewProps = { expanded: boolean; zoom: number };
 
 function TractorParts({ expanded, zoom }: ViewProps) {
+  const operator = useTractorOperator();
   const source = useTractorModel();
-  const model = useMemo(() => source.clone(true), [source]);
+  const model = useMemo(() => rajTractor(source, operator), [source, operator]);
   const parts = useMemo(() => {
     const offsets = [
       ["wheel_FL", 1.2, 0, 0.35], ["wheel_FR", -1.2, 0, 0.35],

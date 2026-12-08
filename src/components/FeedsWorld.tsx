@@ -2,6 +2,7 @@
 
 import { useInspectionCamera } from "./r3f/useInspectionCamera";
 import { Tractor } from "./r3f/Tractor";
+import { makeTrolleyWheel, trolleyAxle } from "@/lib/tractorDetails";
 
 import { Suspense, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -263,6 +264,8 @@ export function FeedsWorld({
   const ag2Ref = useRef<THREE.Group>(null);
   const mixerRefs = useRef<(THREE.Group | null)[]>([]);
   const tractorRefs = useRef<(THREE.Group | null)[]>([]);
+  const trolleyWheels = useMemo(() => FEED6.map(() => [-1,1].map(() => makeTrolleyWheel(0.38,0.28))), []);
+  const axle = useMemo(() => trolleyAxle(1.24,0.35), []);
   const loadRefs = useRef<(THREE.Mesh | null)[]>([]);
   const beds = useRef<(THREE.Group | null)[]>([]);
   const dischargeFrame = useRef<THREE.Group>(null);
@@ -348,6 +351,7 @@ export function FeedsWorld({
       if (tr) {
         tr.position.set(s.ca * r, 0, s.sa * r);
         tr.rotation.y = Math.PI - s.a;
+        for (const wheel of trolleyWheels[i]) wheel.rotation.z = (r - PICKUP) / 0.38;
       }
       // Hold the gate shut while raising the bed. Once released, gravity
       // accelerates the load down the bed against sliding friction.
@@ -683,21 +687,11 @@ export function FeedsWorld({
                 tractorRefs.current[i] = el;
               }}
             >
-              {[
-                
-                [-2.0, 0.38, 0.62],
-                [-2.0, 0.38, -0.62],
-              ].map(([wx, wy, wz], wi) => (
-                <mesh
-                  key={wi}
-                  position={[wx, wy, wz]}
-                  rotation={[Math.PI / 2, 0, 0]}
-                  castShadow
-                >
-                  <cylinderGeometry args={[wy, wy, 0.28, 18]} />
-                  <meshStandardMaterial color="#14302b" roughness={0.8} />
-                </mesh>
-              ))}
+              {trolleyWheels[i].map((wheel,wi) =>
+                <primitive key={wi} object={wheel} position={[-2,0.38,wi === 0 ? -0.62 : 0.62]} />)}
+              <mesh geometry={axle} position={[-2,0.38,0]} castShadow>
+                <meshStandardMaterial color="#485050" metalness={0.66} roughness={0.63} />
+              </mesh>
               <Suspense fallback={null}><Tractor /></Suspense>
               <mesh position={[-1.25,0.46,0]} castShadow>
                 <boxGeometry args={[0.9,0.12,0.14]} /><meshStandardMaterial color="#42545b" />

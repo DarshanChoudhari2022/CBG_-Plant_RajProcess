@@ -15,8 +15,8 @@ import {
   ss,
 } from "@/lib/threeKit";
 import { createTerrainPBR } from "@/lib/pbrTextures";
-import { makeVehicle, useTourModel } from "@/lib/tourModels";
-import { TOUR_TRACTOR } from "@/lib/sceneAssets";
+import { makeVehicle, useTourTractor } from "@/lib/tourModels";
+import { makeTrolleyWheel } from "@/lib/tractorDetails";
 import {
   createSuspensionState,
   stepVehiclePhysics,
@@ -58,7 +58,7 @@ const overviewLabels: [string, [number, number, number]][] = [
 // Attach optional vehicle detail after the plant itself can draw its first frame.
 type VehicleSlot = { parent: THREE.Group; vehicle?: ReturnType<typeof makeVehicle>; scale: number };
 function PlantTractors({ slots }: { slots: VehicleSlot[] }) {
-  const source = useTourModel(TOUR_TRACTOR);
+  const source = useTourTractor();
   useEffect(() => {
     for (const slot of slots) {
       slot.vehicle = makeVehicle(source, slot.scale);
@@ -1637,10 +1637,12 @@ export function PlantWorld({
     // Drawbar hitch
     box(0.85, 0.08, 0.1, C.ink, 1.15, 0.52, 0, spreader);
     // Trailer wheels
-    for (const sz of [-0.82, 0.82]) {
-      const tw = cyl(0.38, 0.38, 0.24, "#252528", -0.1, 0.38, sz, spreader, null, 18);
-      tw.rotation.x = PI / 2;
-    }
+    const spreaderWheels = [-0.82, 0.82].map(z => {
+      const wheel = makeTrolleyWheel(0.38,0.24);
+      wheel.position.set(-0.1,0.38,z);
+      spreader.add(wheel);
+      return wheel;
+    });
     // Spinning rear horizontal beater/spinner drum
     const beaterDrum = new THREE.Group();
     beaterDrum.position.set(-1.02, 0.85, 0);
@@ -1662,10 +1664,12 @@ export function PlantWorld({
     T2Group.add(sprayer);
     box(1.9, 0.14, 1.35, C.ink, 0, 0.56, 0, sprayer);
     box(0.85, 0.08, 0.1, C.ink, 1.1, 0.52, 0, sprayer);
-    for (const sz of [-0.76, 0.76]) {
-      const tw = cyl(0.36, 0.36, 0.22, "#252528", -0.1, 0.36, sz, sprayer, null, 18);
-      tw.rotation.x = PI / 2;
-    }
+    const sprayerWheels = [-0.76, 0.76].map(z => {
+      const wheel = makeTrolleyWheel(0.36,0.22);
+      wheel.position.set(-0.1,0.36,z);
+      sprayer.add(wheel);
+      return wheel;
+    });
     // Stainless steel LFOM tank + bands
     cyl(0.54, 0.54, 1.65, "#dce3e0", 0.05, 1.12, 0, sprayer, { metalness: 0.72, roughness: 0.28 }, 20).rotation.z = PI / 2;
     for (const bx of [-0.45, 0.55]) {
@@ -1723,6 +1727,7 @@ export function PlantWorld({
       ...INNER.map(vessel => vessel.front), ...g1, ...g2, ...g3, ...g3m, ...g3b,
       xvValve.handwheel, xvValve.indicator, flare.flame, fw, needle, hoseM, TK,
       ...TW0.map(wheel => wheel.g), fom, liq, T1Group, T2Group, beaterDrum, wetTrail,
+      ...spreaderWheels, ...sprayerWheels,
     ]));
 
     /* Hotspots */
@@ -1968,8 +1973,10 @@ export function PlantWorld({
 
       // Roll GLB tractor wheels + apply rigid-body soil suspension physics
       if (lastF) {
-        spreaderSlot.vehicle?.roll(Math.abs(fxPos - lastF[0]));
-        sprayerSlot.vehicle?.roll(Math.abs(sxPos - lastF[1]));
+        spreaderSlot.vehicle?.roll(fxPos - lastF[0]);
+        sprayerSlot.vehicle?.roll(sxPos - lastF[1]);
+        for (const wheel of spreaderWheels) wheel.rotation.z -= (fxPos - lastF[0]) / 0.38;
+        for (const wheel of sprayerWheels) wheel.rotation.z -= (sxPos - lastF[1]) / 0.36;
       }
       lastF = [fxPos, sxPos];
 

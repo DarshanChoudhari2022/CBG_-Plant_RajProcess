@@ -1,16 +1,16 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3 } from "three";
-import { makeVehicle, useTourModel } from "@/lib/tourModels";
-import { TOUR_TRACTOR } from "@/lib/sceneAssets";
+import { makeVehicle, useTourTractor } from "@/lib/tourModels";
 
 export function Tractor() {
-  const source = useTourModel(TOUR_TRACTOR);
+  const source = useTourTractor();
   const vehicle = useMemo(() => makeVehicle(source, 0.76), [source]);
   const previous = useRef<Vector3 | null>(null);
   const point = useRef(new Vector3());
   const forward = useRef(new Vector3());
   const travel = useRef(new Vector3());
+  const parentScale = useRef(new Vector3(1,1,1));
   const baseRotation = useRef({ x: 0, z: 0 });
 
   useFrame(({ clock }, delta) => {
@@ -20,7 +20,8 @@ export function Tractor() {
       vehicle.model.getWorldDirection(forward.current);
       const distance = travel.current.subVectors(point.current, previous.current).dot(forward.current);
       // A jump between tour stops repositions the rig instantly.
-      if (Math.abs(distance) < 2) vehicle.roll(distance);
+      vehicle.model.parent?.getWorldScale(parentScale.current);
+      if (Math.abs(distance) < 2) vehicle.roll(distance / parentScale.current.x);
       speed = Math.abs(distance) / Math.max(0.001, delta);
       previous.current.copy(point.current);
     } else {
