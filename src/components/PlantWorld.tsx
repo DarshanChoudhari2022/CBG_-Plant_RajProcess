@@ -1799,42 +1799,39 @@ export function PlantWorld({
       [-34.6, 0.95, 0.8],
     ]);
 
-    // Napier Haulage Tractor (with suspension physics) + Articulated Forage Trailer
+    // Napier Haulage GLB Tractor (with suspension physics) + Articulated Forage Trailer
     const returnHauler = new THREE.Group();
     root.add(returnHauler);
+    const haulerSlot: VehicleSlot = { parent: returnHauler, scale: 0.72 };
     const returnTrailerGroup = new THREE.Group();
     root.add(returnTrailerGroup);
+    const napierLabelAnchor = new THREE.Group();
     const haulerSusp = createSuspensionState();
-    const haulerWheels: THREE.Object3D[] = [];
-    // Tractor body (facing +X)
-    box(1.9, 0.45, 0.95, "#1d5fb8", 0.15, 0.65, 0, returnHauler);
-    box(0.85, 0.55, 0.85, "#154a91", 0.65, 1.05, 0, returnHauler);
-    box(0.85, 0.85, 0.96, "#1e293b", -0.25, 1.32, 0, returnHauler);
-    box(0.96, 0.08, 1.05, "#e2e8f0", -0.25, 1.78, 0, returnHauler);
-    cyl(0.04, 0.04, 0.55, "#475569", 0.72, 1.52, 0.28, returnHauler);
-    [
-      [0.72, 0.34, 0.54, 0.34, 0.18],
-      [0.72, 0.34, -0.54, 0.34, 0.18],
-      [-0.48, 0.5, 0.56, 0.5, 0.24],
-      [-0.48, 0.5, -0.56, 0.5, 0.24],
-    ].forEach(([wx, wy, wz, wr, ww]) => {
-      const w = makeTrolleyWheel(wr, ww);
-      w.position.set(wx, wy, wz);
-      returnHauler.add(w);
-      haulerWheels.push(w);
-    });
+    const trailerWheels: THREE.Object3D[] = [];
+    // Side forage harvester cutter head + curved blower chute (active during collection start phase)
+    const haulerChute = new THREE.Group();
+    returnHauler.add(haulerChute);
+    box(0.55, 0.45, 0.75, "#4f8426", 1.35, 0.35, 0.75, haulerChute);
+    box(0.35, 0.9, 0.35, "#c47d14", 0.95, 1.0, 0.55, haulerChute);
+    tube(poly([[0.95, 1.45, 0.55], [0.2, 2.35, 0.25], [-1.35, 1.85, 0]]), 0.11, "#dce3e0", haulerChute);
+    const harvestSpray = BITS(12, C.napier, 0.18, 0.12, 0.18);
+    returnHauler.add(harvestSpray);
+    const harvestCurve = poly([[0.95, 1.45, 0.55], [0.2, 2.35, 0.25], [-1.6, 1.55, 0]]);
     // Articulated forage trailer (tracks behind tractor along returnRoute)
     box(0.95, 0.08, 0.1, C.ink, 1.25, 0.48, 0, returnTrailerGroup);
     box(2.3, 0.14, 1.48, C.ink, 0, 0.52, 0, returnTrailerGroup);
     box(2.2, 0.78, 1.4, "#d8dfe2", 0, 0.98, 0, returnTrailerGroup);
-    // Chopped green Napier load inside trailer + belt floor
-    box(2.05, 0.34, 1.26, C.napier, 0, 1.46, 0, returnTrailerGroup);
-    box(1.55, 0.2, 0.96, "#5f9c32", 0, 1.66, 0, returnTrailerGroup);
+    // Chopped green Napier load inside trailer (scales up smoothly during field collection)
+    const napierLoadGroup = new THREE.Group();
+    napierLoadGroup.position.set(0, 1.3, 0);
+    returnTrailerGroup.add(napierLoadGroup);
+    box(2.05, 0.34, 1.26, C.napier, 0, 0.16, 0, napierLoadGroup);
+    box(1.55, 0.22, 0.96, "#5f9c32", 0, 0.36, 0, napierLoadGroup);
     [-0.82, 0.82].forEach((wz) => {
       const w = makeTrolleyWheel(0.38, 0.24);
       w.position.set(-0.1, 0.38, wz);
       returnTrailerGroup.add(w);
-      haulerWheels.push(w);
+      trailerWheels.push(w);
     });
 
     // Group fixed steelwork within each moving frame of reference. Valves, wheels,
@@ -1846,7 +1843,7 @@ export function PlantWorld({
       ...INNER.map(vessel => vessel.front), ...g1, ...g2, ...g3, ...g3m, ...g3b,
       xvValve.handwheel, xvValve.indicator, flare.flame, fw, needle, hoseM, TK,
       ...TW0.map(wheel => wheel.g), fom, liq, T1Group, T2Group, beaterDrum, wetTrail,
-      ...spreaderWheels, ...sprayerWheels, returnHauler, returnTrailerGroup, ...haulerWheels,
+      ...spreaderWheels, ...sprayerWheels, returnHauler, returnTrailerGroup, ...trailerWheels,
     ]));
 
     /* Hotspots */
@@ -1953,9 +1950,12 @@ export function PlantWorld({
       const showHauler = st >= 6;
       returnHauler.visible = showHauler;
       returnTrailerGroup.visible = showHauler;
-      along(unloadChop, unloadCurve, tt, 0.32, showHauler);
+      const hq = (((tt * 0.055) % 1) + 1) % 1;
+      const collecting = showHauler && hq < 0.24;
+      haulerChute.visible = collecting;
+      along(harvestSpray, harvestCurve, tt, 0.55, collecting);
+      along(unloadChop, unloadCurve, tt, 0.32, showHauler && hq > 0.72);
       if (showHauler) {
-        const hq = (((tt * 0.055) % 1) + 1) % 1;
         const tq = Math.max(0, hq - 0.048);
         const hPos = returnRoute.getPointAt(hq);
         const hTan = returnRoute.getTangentAt(hq);
@@ -1982,7 +1982,17 @@ export function PlantWorld({
         returnHauler.rotation.set(sState.roll, hYaw, sState.pitch);
         returnTrailerGroup.position.set(tPos.x, 0.04 + sState.yOffset * 0.6, tPos.z);
         returnTrailerGroup.rotation.set(sState.roll * 0.5, tYaw, sState.pitch * 0.5);
-        haulerWheels.forEach((w) => {
+        napierLabelAnchor.position.set(hPos.x, 3.0, hPos.z);
+        // Load grows from 0.15 -> 1.0 during initial Napier collection, then unloads at end
+        const fillAmt =
+          hq < 0.24
+            ? lerp(0.15, 1.0, clamp(hq / 0.22))
+            : hq > 0.9
+              ? lerp(1.0, 0.2, clamp((hq - 0.9) / 0.1))
+              : 1.0;
+        napierLoadGroup.scale.y = fillAmt;
+        haulerSlot.vehicle?.roll(dt * 3.4);
+        trailerWheels.forEach((w) => {
           w.rotation.z -= dt * 4.2;
         });
       }
@@ -2266,7 +2276,7 @@ export function PlantWorld({
       }
     };
 
-    return { root, step, vehicles: [loaderSlot, spreaderSlot, sprayerSlot] };
+    return { root, step, vehicles: [loaderSlot, spreaderSlot, sprayerSlot, haulerSlot], napierLabelAnchor };
   }, [mud, markerRefs]);
 
   const warmedEngine = useRef<THREE.Group | null>(null);
@@ -2326,8 +2336,12 @@ export function PlantWorld({
       </>}
       {stage === 7 && overviewLabels.map(([text, position]) =>
         <SceneLabel key={text} position={position} className="plantCallout wideCallout" text={text} />)}
-      {(stage === 6 || stage === 7) && <SceneLabel position={[-6, 1.2, 17]} className="napierReturn"
-        text="Napier → Back to the plant · Circular economy" />}
+      {(stage === 6 || stage === 7) && (
+        <primitive object={engine.napierLabelAnchor}>
+          <SceneLabel position={[0, 0.2, 0]} className="napierReturn"
+            text="Napier → Back to the plant · Circular economy" />
+        </primitive>
+      )}
       <Suspense fallback={null}><BoundaryTrees /></Suspense>
       <group position={[MUD_HOPPER_X,1.82,-6]}>
         <MaterialDischarge stream={mud} width={1.1} depth={1.1} size={0.092} />
