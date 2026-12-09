@@ -8,6 +8,7 @@ import { Suspense, useLayoutEffect, useMemo, useRef, type MutableRefObject } fro
 import * as THREE from "three";
 import { EveningSky } from "./EveningSky";
 import { isLiteDevice } from "@/lib/threeKit";
+import { qualityTier } from "@/lib/sceneMath";
 import { WorldHorizon } from "./WorldHorizon";
 import { CUTS } from "../farmTimeline";
 
@@ -193,6 +194,9 @@ export function StudioEnvironment({
   dayProgressRef,
 }: StudioEnvironmentProps) {
   const lite = isLiteDevice();
+  // Same light and colours on every device; only the shadow texture resolution scales.
+  const level = qualityTier();
+  const shadowSize = lite || level === "performance" ? 512 : level === "balanced" ? 1024 : 2048;
   const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
   const fillLightRef = useRef<THREE.DirectionalLight | null>(null);
   const hemiLightRef = useRef<THREE.HemisphereLight | null>(null);
@@ -232,8 +236,8 @@ export function StudioEnvironment({
         intensity={1.78}
         color="#ffdcad"
         castShadow
-        shadow-mapSize-width={lite ? 512 : 2048}
-        shadow-mapSize-height={lite ? 512 : 2048}
+        shadow-mapSize-width={shadowSize}
+        shadow-mapSize-height={shadowSize}
         shadow-camera-left={-shadowBounds}
         shadow-camera-right={shadowBounds}
         shadow-camera-top={shadowBounds}

@@ -11,7 +11,9 @@ const FEEDS: [string, number, number][] = [
   ["Cow dung", 60, 60],
 ];
 
-const fmt = (n: number) => Math.round(n).toLocaleString("en-IN");
+// One shared formatter: toLocaleString() rebuilds locale data on every call.
+const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+const fmt = (n: number) => inr.format(Math.round(n));
 
 function nice(max: number) {
   const raw = max / 4;

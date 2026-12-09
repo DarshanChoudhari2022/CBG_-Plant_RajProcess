@@ -4,14 +4,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { RigidBody, World } from "@dimforge/rapier3d-compat";
-import { isLiteDevice } from "@/lib/sceneMath";
+import { isConstrainedNetwork, isLiteDevice, qualityTier } from "@/lib/sceneMath";
+import { whenPageIdle } from "@/lib/useSceneAccess";
 
 // Positions are local to the receiving bin, whose floor is at y=0.
 export function createDischarge() {
   return { emitting: false, batch: 0, outlet: new THREE.Vector3(), velocity: new THREE.Vector3(), color: "#68813b" };
 }
 
+// Rapier (~750 KB gzip) is only worth its download on capable devices and networks.
+const physicsEngineWanted = () => qualityTier() === "high" && !isConstrainedNetwork();
+
 async function loadPhysics() {
+  await whenPageIdle();
   const rapier = await import("@dimforge/rapier3d-compat");
   await rapier.init();
   return rapier;
@@ -28,6 +33,10 @@ export function MaterialDischarge({ stream, width, depth, size }: {
   const state = useMemo(() => ({
     age: new Float32Array(capacity).fill(-1), frame: 0, cursor: 0, remainder: 0,
     batch: -1, pose: new THREE.Object3D(), tint: new THREE.Color(),
+    // Lightweight ballistic motion: used on lighter devices and while Rapier loads.
+    position: new Float32Array(capacity * 3), velocity: new Float32Array(capacity * 3),
+    spin: new Float32Array(capacity * 3), rotation: new Float32Array(capacity * 3), rest: new Float32Array(capacity),
+    euler: new THREE.Euler(),
   }), [capacity]);
 
   useEffect(() => {
@@ -53,17 +62,75 @@ export function MaterialDischarge({ stream, width, depth, size }: {
         return body;
       });
       sim.current = { world, bodies };
+      state.batch = -1;
+      state.age.fill(-1);
     }).catch(() => { physics = undefined; });
     return () => { disposed = true; sim.current?.world.free(); sim.current = null; };
-  }, [capacity, depth, requested, size, width]);
+  }, [capacity, depth, requested, size, state, width]);
 
   useFrame((_, delta) => {
+    function stepLight(instances: THREE.InstancedMesh, delta: number) {
+      const { age, position: p, velocity: v, spin, rotation: r, rest } = state;
+      if (stream.batch !== state.batch) {
+        state.batch = stream.batch;
+        age.fill(-1);
+        instances.count = 0;
+      }
+      if (!stream.emitting && instances.count === 0) return;
+      const floor = size * 0.46, limitX = width / 2 - size, limitZ = depth / 2 - size * 0.68;
+      state.remainder += Math.min(delta, 0.08);
+      while (state.remainder >= 1 / 60) {
+        state.remainder -= 1 / 60;
+        if (stream.emitting && ++state.frame % 3 === 0) {
+          const i = state.cursor++ % capacity, k = i * 3;
+          const scatter = Math.sin(state.cursor * 1.74);
+          p[k] = stream.outlet.x; p[k + 1] = stream.outlet.y; p[k + 2] = stream.outlet.z;
+          v[k] = stream.velocity.x + scatter * 0.27; v[k + 1] = stream.velocity.y; v[k + 2] = stream.velocity.z + Math.cos(state.cursor * 2.1) * 0.45;
+          spin[k] = scatter * 5; spin[k + 1] = 2; spin[k + 2] = 4;
+          // Small deterministic offsets so settled pieces stack into a loose heap.
+          rest[i] = floor + (Math.abs(Math.sin(state.cursor * 3.7)) * 0.9) * size;
+          age[i] = 0;
+        }
+        for (let i = 0; i < capacity; i++) {
+          if (age[i] < 0) continue;
+          const k = i * 3;
+          age[i] += 1 / 60;
+          if (age[i] > 1.8) { age[i] = -1; continue; }
+          v[k + 1] -= 9.81 / 60;
+          p[k] += v[k] / 60; p[k + 1] += v[k + 1] / 60; p[k + 2] += v[k + 2] / 60;
+          if (Math.abs(p[k]) > limitX) { p[k] = Math.sign(p[k]) * limitX; v[k] *= -0.2; }
+          if (Math.abs(p[k + 2]) > limitZ) { p[k + 2] = Math.sign(p[k + 2]) * limitZ; v[k + 2] *= -0.2; }
+          const grounded = p[k + 1] <= rest[i];
+          if (grounded) {
+            p[k + 1] = rest[i];
+            v[k + 1] = Math.abs(v[k + 1]) > 0.6 ? -v[k + 1] * 0.09 : 0;
+            v[k] *= 0.75; v[k + 2] *= 0.75;
+            spin[k] *= 0.8; spin[k + 1] *= 0.8; spin[k + 2] *= 0.8;
+          }
+          r[k] += spin[k] / 60; r[k + 1] += spin[k + 1] / 60; r[k + 2] += spin[k + 2] / 60;
+        }
+      }
+      let count = 0;
+      for (let i = 0; i < capacity; i++) {
+        if (age[i] < 0) continue;
+        const k = i * 3;
+        state.pose.position.set(p[k], p[k + 1], p[k + 2]);
+        state.pose.quaternion.setFromEuler(state.euler.set(r[k], r[k + 1], r[k + 2]));
+        state.pose.updateMatrix();
+        instances.setMatrixAt(count, state.pose.matrix);
+        instances.setColorAt(count++, state.tint.set(stream.color).multiplyScalar(0.78 + (i % 5) * 0.09));
+      }
+      instances.count = count;
+      instances.instanceMatrix.needsUpdate = true;
+      if (instances.instanceColor) instances.instanceColor.needsUpdate = true;
+    }
+
     const instances = mesh.current;
     if (!instances) return;
     const engine = sim.current;
     if (!engine) {
-      instances.count = 0;
-      if (stream.emitting && !requested) setRequested(true);
+      if (stream.emitting && !requested && physicsEngineWanted()) setRequested(true);
+      stepLight(instances, delta);
       return;
     }
     if (stream.batch !== state.batch) {

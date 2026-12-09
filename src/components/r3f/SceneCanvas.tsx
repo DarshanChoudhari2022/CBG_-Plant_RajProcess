@@ -2,7 +2,7 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ACESFilmicToneMapping, Frustum, Group, Matrix4, Sprite, SRGBColorSpace } from "three";
-import { isLiteDevice, scenePixelRatio } from "@/lib/sceneMath";
+import { isLiteDevice, qualityTier, scenePixelRatio } from "@/lib/sceneMath";
 import { Suspense, useLayoutEffect, useRef, type ComponentProps } from "react";
 
 interface FrameCallbacks {
@@ -14,7 +14,7 @@ function RenderScene({ onReadyChange, onFailure }: FrameCallbacks) {
   const renderer = useThree(state => state.gl);
   const invalidate = useThree(state => state.invalidate);
   const shadowElapsed = useRef(0);
-  const shadowInterval = isLiteDevice() ? 1 / 8 : 1 / 20;
+  const shadowInterval = isLiteDevice() || qualityTier() === "performance" ? 1 / 8 : qualityTier() === "balanced" ? 1 / 12 : 1 / 20;
   const nextFrame = useRef<number | null>(null);
   const compilation = useRef<"initial" | "pending" | "ready">("initial");
   const generation = useRef(0);

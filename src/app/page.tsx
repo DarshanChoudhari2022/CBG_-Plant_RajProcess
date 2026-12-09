@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { SheetHeader } from "@/components/SheetHeader";
 import { Hero } from "@/components/Hero";
 import { FeedsSection } from "@/components/FeedsSection";
@@ -14,6 +15,7 @@ import { ContactCta } from "@/components/ContactCta";
 import { Footer } from "@/components/Footer";
 import { FloatingControls } from "@/components/FloatingControls";
 
+// Each section hydrates in its own boundary so React can yield between them.
 export default function HomePage() {
   return (
     <>
@@ -23,19 +25,19 @@ export default function HomePage() {
         <Hero />
       </div>
 
-      <FeedsSection />
-      <FarmScene />
-      <PlantScene />
-      <InstallationsMap />
-      <TechSection />
-      <FeedstockPlanner />
-      <LandCalculator />
-      <CredentialsSection />
-      <HaritvamSection />
-      <ServicesSection />
-      <ContactCta />
-      <Footer />
-      <FloatingControls />
+      <Suspense><FeedsSection /></Suspense>
+      <Suspense><FarmScene /></Suspense>
+      <Suspense><PlantScene /></Suspense>
+      <Suspense><InstallationsMap /></Suspense>
+      <Suspense><TechSection /></Suspense>
+      <Suspense><FeedstockPlanner /></Suspense>
+      <Suspense><LandCalculator /></Suspense>
+      <Suspense><CredentialsSection /></Suspense>
+      <Suspense><HaritvamSection /></Suspense>
+      <Suspense><ServicesSection /></Suspense>
+      <Suspense><ContactCta /></Suspense>
+      <Suspense><Footer /></Suspense>
+      <Suspense><FloatingControls /></Suspense>
     </>
   );
 }

@@ -5,7 +5,9 @@ import { useState } from "react";
 const KG = 23;
 const HA = 2.47105;
 const HOLD = 2;
-const n0 = (v: number) => Math.round(v).toLocaleString("en-IN");
+// One shared formatter: toLocaleString() rebuilds locale data on every call.
+const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+const n0 = (v: number) => inr.format(Math.round(v));
 
 function useSyncedInput(initial: number, min: number, max: number) {
   const [val, setVal] = useState(initial);
