@@ -7,6 +7,7 @@ import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   brandTex,
   clamp,
@@ -1070,86 +1071,174 @@ export function PlantWorld({
       };
     });
 
-    /* PFR Option — Horizontal High-Solids Plug Flow Reactor with Integrated Gas Dome */
+    /* PFR Option: plug flow digester for dry digestion, shown in place of the CSTR when selected.
+       Rectangular insulated steel tank in a portal frame with a flat canopy roof, four transverse
+       paddle agitators driven from outside, feed screw at the feed end, pumps at the outlet end. */
     const PF = new THREE.Group();
     PF.position.set(DX, 0, 0);
     PF.visible = false;
     root.add(PF);
     const PFL = 14.2,
       PFW = 5.6,
-      PFH = 4.4,
-      PFS = 2.9,
-      PFY = 2.15,
+      PFH = 4.6,
+      PFS = 3.0,
+      PFY = 2.4,
       PFX = [-4.9, -1.7, 1.7, 4.9];
-    // Concrete base plinth
-    box(PFL + 3.4, 0.3, PFW + 2.4, "#9aa29e", 0, 0.15, 0, PF);
-    // Back & end structural walls
-    box(PFL, PFH, 0.32, "#e4e7e4", 0, PFH / 2 + 0.3, -PFW / 2, PF);
-    for (const sx of [-1, 1])
-      box(0.32, PFH, PFW, "#e4e7e4", (sx * PFL) / 2, PFH / 2 + 0.3, 0, PF);
-    // Top perimeter steel collar
-    box(PFL + 0.2, 0.26, PFW + 0.2, "#475569", 0, PFH + 0.42, 0, PF);
-    // Front cutaway sight glass & steel frame ribs
-    const fwGlass = new THREE.Mesh(
-      new THREE.BoxGeometry(PFL, PFH, 0.08),
-      mat("#d9e6ea", { transparent: true, opacity: 0.24, depthWrite: false })
-    );
-    fwGlass.position.set(0, PFH / 2 + 0.3, PFW / 2);
-    PF.add(fwGlass);
-    for (const rx of [-PFL / 2, -3.4, 0, 3.4, PFL / 2]) {
-      box(0.18, PFH + 0.2, 0.22, "#334155", rx, PFH / 2 + 0.35, PFW / 2 + 0.08, PF);
-    }
-    // Integrated arched biogas membrane dome seated directly on top of reactor
-    const pfrDomeMat = mat("#dce5e2", { roughness: 0.55, metalness: 0.06, side: THREE.DoubleSide });
-    const pfrDome = sh(
-      new THREE.Mesh(
-        new THREE.CylinderGeometry(PFW / 2, PFW / 2, PFL - 0.1, 24, 1, false, -PI / 2, PI),
-        pfrDomeMat
-      )
-    );
-    pfrDome.rotation.z = PI / 2;
-    pfrDome.scale.set(0.62, 1, 1);
-    pfrDome.position.set(0, PFH + 0.54, 0);
-    PF.add(pfrDome);
-    // Dome clamping straps & top biogas header
-    for (const sx of [-5.2, -1.8, 1.8, 5.2]) {
-      const strap = new THREE.Mesh(
-        new THREE.CylinderGeometry(PFW / 2 + 0.04, PFW / 2 + 0.04, 0.12, 24, 1, true, -PI / 2, PI),
-        mat("#334155", { roughness: 0.5, side: THREE.DoubleSide })
+    {
+      const PNL = "#e4e7e4", FRM = "#cfd5d3", CAN = "#4f5559";
+      // Slab stops at the feed wall so it never runs under the feed tank; it extends past the outlet pumps.
+      box(PFL + 3.2, 0.3, PFW + 2.2, "#9aa29e", 1.2, 0.15, 0, PF);
+      box(PFL, PFH, 0.3, PNL, 0, PFH / 2 + 0.3, -PFW / 2, PF);
+      for (const sx of [-1, 1]) box(0.3, PFH, PFW, PNL, (sx * PFL) / 2, PFH / 2 + 0.3, 0, PF);
+      box(PFL, 0.25, PFW, PNL, 0, PFH + 0.42, 0, PF);
+      // Cutaway front so the plug of material and the paddles stay visible
+      const fw = new THREE.Mesh(
+        new THREE.BoxGeometry(PFL, PFH, 0.1),
+        mat("#d9e6ea", { transparent: true, opacity: 0.26, depthWrite: false })
       );
-      strap.rotation.z = PI / 2;
-      strap.scale.set(0.63, 1, 1);
-      strap.position.set(sx, PFH + 0.54, 0);
-      PF.add(strap);
+      fw.position.set(0, PFH / 2 + 0.3, PFW / 2);
+      PF.add(fw);
+      for (let k = 1; k < 4; k++) box(PFL, 0.06, 0.14, FRM, 0, 0.3 + (k * PFH) / 4, PFW / 2 + 0.05, PF);
+      // Portal frame columns front and back, canopy roof and braced roof trusses
+      const CH = PFH + 1.7;
+      for (let k = 0; k <= 8; k++) {
+        const x = -PFL / 2 + (k * PFL) / 8;
+        for (const sz of [-1, 1]) box(0.22, CH, 0.22, FRM, x, CH / 2 + 0.3, sz * (PFW / 2 + 0.25), PF);
+      }
+      box(PFL + 1.8, 0.14, PFW + 1.6, CAN, 0, CH + 0.38, 0, PF);
+      for (let k = 0; k < 12; k++) box(0.05, 0.06, PFW + 1.6, "#3b4044", -PFL / 2 - 0.8 + (k * (PFL + 1.8)) / 11, CH + 0.48, 0, PF);
+      const braceL = Math.hypot(PFL / 4, CH - PFH - 0.5), braceA = Math.atan2(CH - PFH - 0.5, PFL / 4);
+      for (const sz of [-1, 1]) {
+        box(PFL, 0.14, 0.14, FRM, 0, PFH + 0.75, sz * (PFW / 2 + 0.25), PF);
+        box(PFL, 0.14, 0.14, FRM, 0, CH + 0.25, sz * (PFW / 2 + 0.25), PF);
+        for (const bx of [(-PFL * 3) / 8, -PFL / 8, PFL / 8, (PFL * 3) / 8]) {
+          for (const sg of [-1, 1]) {
+            box(braceL, 0.07, 0.07, FRM, bx, (PFH + 0.75 + CH + 0.25) / 2, sz * (PFW / 2 + 0.25), PF).rotation.z = sg * braceA;
+          }
+        }
+      }
+      // Paddle drives on the front face, serviced from outside the tank
+      PFX.forEach((x) => {
+        box(0.7, 0.7, 0.6, "#2f4f8f", x, PFY + 0.3, PFW / 2 + 0.45, PF);
+        cyl(0.25, 0.25, 0.5, "#8d989c", x, PFY + 0.3, PFW / 2 + 0.95, PF, { flatShading: false }, 14).rotation.x = PI / 2;
+        box(0.5, 0.5, 0.3, "#8d989c", x, PFY + 0.3, -PFW / 2 - 0.3, PF);
+        box(0.9, 0.08, 0.9, C.ink, x, PFY - 0.15, PFW / 2 + 0.5, PF);
+      });
+      // Feed end: stair tower, feed hopper and inclined feed screw. It stands behind the feed end
+      // (clear of the feed tank and its inlet pipe) and the screw enters the back corner of the end wall.
+      const TX = -PFL / 2 - 2.5, TZ = -4.4, TH = PFH + 0.9;
+      for (const dx of [-1, 1]) for (const dz of [-1.2, 1.2]) box(0.14, TH, 0.14, FRM, TX + dx, TH / 2 + 0.3, TZ + dz, PF);
+      box(2.4, 0.12, 2.8, C.ink, TX, TH + 0.3, TZ, PF);
+      for (const dz of [-1.3, 1.3]) box(2.4, 0.06, 0.06, C.ink, TX, TH + 1.2, TZ + dz, PF);
+      {
+        const L = Math.hypot(2.3, TH);
+        box(L, 0.08, 0.8, C.ink, TX - 0.1, (TH + 0.3) / 2 + 0.2, TZ - 1.75, PF).rotation.z = Math.atan2(TH, 2.3);
+      }
+      const hop = sh(new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.35, 1.3, 4, 1, true), mat("#9aa5a8", { side: THREE.DoubleSide })));
+      hop.rotation.y = PI / 4;
+      hop.position.set(TX, TH + 1.15, TZ);
+      PF.add(hop);
+      {
+        const from = V3(TX + 0.5, TH + 0.5, TZ + 0.7), to = V3(-PFL / 2 + 0.2, PFH - 0.4, -1.4);
+        const dir = to.clone().sub(from);
+        const screw = cyl(0.28, 0.28, dir.length(), "#b7bfc2", 0, 0, 0, PF, { flatShading: false }, 16);
+        screw.position.copy(from).addScaledVector(dir, 0.5);
+        screw.quaternion.setFromUnitVectors(V3(0, 1, 0), dir.normalize());
+      }
+      // Outlet end: digestate discharge pumps
+      box(2.2, 0.2, 2.2, C.ink, PFL / 2 + 1.5, 0.4, 1.2, PF);
+      for (const dz of [0.6, 1.8]) cyl(0.32, 0.32, 0.6, "#2f5fb3", PFL / 2 + 1.5, 0.82, dz, PF, { flatShading: false }, 16).rotation.z = PI / 2;
+      box(0.9, 0.9, 0.9, "#8d989c", PFL / 2 + 0.75, 0.75, -1.0, PF);
+      // Biogas off-take from the roof
+      cyl(0.16, 0.16, 1.4, "#b7bfc2", PFL / 2 - 1.2, PFH + 1.1, -1.4, PF, { flatShading: false }, 12);
+      const slPfr = new THREE.Mesh(
+        new THREE.BoxGeometry(PFL - 0.4, PFS, PFW - 0.5),
+        mat(C.soil, { transparent: true, opacity: 0.62, depthWrite: false })
+      );
+      slPfr.position.set(0, PFS / 2 + 0.35, 0);
+      PF.add(slPfr);
+      // The tank, frame, canopy, feed end and pumps never move: merge them per material so
+      // ~110 separate draw calls become a handful. Same geometry, colours and shadows.
+      const groups = new Map<THREE.Material, THREE.BufferGeometry[]>();
+      for (const child of [...PF.children]) {
+        if (!(child instanceof THREE.Mesh) || Array.isArray(child.material) || child.material.transparent) continue;
+        child.updateMatrix();
+        const geometry = (child.geometry as THREE.BufferGeometry).clone().applyMatrix4(child.matrix);
+        const list = groups.get(child.material) ?? [];
+        list.push(geometry);
+        groups.set(child.material, list);
+        PF.remove(child);
+        (child.geometry as THREE.BufferGeometry).dispose();
+      }
+      for (const [material, geometries] of groups) {
+        const merged = mergeGeometries(geometries, false);
+        geometries.forEach((g) => g.dispose());
+        if (merged) PF.add(sh(new THREE.Mesh(merged, material)));
+      }
     }
-    tube(poly([[0, PFH + 2.25, 0], [0, PFH + 2.75, 0], [PFL / 2 + 0.4, PFH + 2.75, 0]]), 0.14, "#94a3b8", PF);
-    // Inlet high-solids feed screw / pump module on left & outlet/recirculation pipe on right
-    box(1.3, 1.5, 1.5, "#1d5fb8", -PFL / 2 - 0.9, 1.05, 0, PF);
-    cyl(0.32, 0.32, 1.2, "#475569", -PFL / 2 - 0.35, 1.5, 0, PF).rotation.z = PI / 2;
-    box(1.0, 1.3, 1.3, "#475569", PFL / 2 + 0.85, 0.95, 0, PF);
-    tube(poly([[PFL / 2 + 0.85, 1.2, 0], [PFL / 2 + 0.85, 0.5, -PFW / 2 - 0.6], [-PFL / 2 - 0.9, 0.5, -PFW / 2 - 0.6], [-PFL / 2 - 0.9, 1.0, 0]]), 0.1, "#64748b", PF);
-    // 4 Transverse paddle agitators with mounted external gearmotors
+    // Digestate recirculation (<2%) from the outlet back to the feed end, under the tank front
+    const PRC = poly([
+      [DX + PFL / 2 + 1.5, 0.5, 1.8],
+      [DX + PFL / 2 + 1.5, 0.5, PFW / 2 + 0.9],
+      [DX - PFL / 2 + 0.8, 0.5, PFW / 2 + 0.9],
+      [DX - PFL / 2 + 0.8, 1.0, PFW / 2 + 0.9],
+      [DX - PFL / 2 + 0.8, 1.0, PFW / 2 + 0.1],
+    ]);
+    const prcT = tube(PRC, 0.1, C.feed, root);
+    prcT.visible = false;
+    const prcD = DUST(8, C.feed, 0.13);
     const PFP = PFX.map((x) => {
-      cyl(0.24, 0.24, 0.65, "#1e40af", x, PFY, PFW / 2 + 0.38, PF).rotation.x = PI / 2;
-      cyl(0.09, 0.09, PFW + 0.3, "#64748b", x, PFY, 0, PF).rotation.x = PI / 2;
       const g = new THREE.Group();
       g.position.set(x, PFY, 0);
       PF.add(g);
+      cyl(0.11, 0.11, PFW - 0.2, "#5d666a", 0, 0, 0, g, null, 10).rotation.x = PI / 2;
       for (let b = 0; b < 4; b++) {
         const arm = new THREE.Group();
         arm.rotation.z = (b * PI) / 2 + 0.35;
         g.add(arm);
-        box(0.08, 1.75, 0.08, C.ink, 0, 0.9, 0, arm);
-        box(0.46, 0.16, 0.55, C.feed, 0, 1.75, 0, arm);
+        for (const dz of [-1.4, 0, 1.4]) {
+          box(0.08, 1.95, 0.08, C.ink, 0, 1.0, dz, arm);
+          box(0.5, 0.18, 0.6, C.feed, 0, 1.95, dz, arm);
+        }
+      }
+      // Each paddle assembly turns as one piece: merge its 25 parts per material.
+      g.updateMatrixWorld(true);
+      const toLocal = g.matrixWorld.clone().invert();
+      const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
+      g.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return;
+        const list = parts.get(o.material) ?? [];
+        list.push((o.geometry as THREE.BufferGeometry).clone().applyMatrix4(toLocal.clone().multiply(o.matrixWorld)));
+        parts.set(o.material, list);
+      });
+      g.clear();
+      for (const [material, geometries] of parts) {
+        const merged = mergeGeometries(geometries, false);
+        geometries.forEach((geometry) => geometry.dispose());
+        if (merged) g.add(sh(new THREE.Mesh(merged, material)));
       }
       return g;
     });
-    const slPfr = new THREE.Mesh(
-      new THREE.BoxGeometry(PFL - 0.4, PFS, PFW - 0.5),
-      mat(C.soil, { transparent: true, opacity: 0.62, depthWrite: false })
-    );
-    slPfr.position.set(0, PFS / 2 + 0.35, 0);
-    PF.add(slPfr);
+    // Material advancing plug by plug, and biogas rising out of it (instanced: one draw each)
+    const pfChunks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.16, 0.18), mat("#ffffff"), lite ? 40 : 70);
+    const pfGas = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 5), mat(C.card, { transparent: true, opacity: 0.85 }), lite ? 14 : 24);
+    for (const m of [pfChunks, pfGas]) {
+      m.frustumCulled = false;
+      PF.add(m);
+    }
+    // Fixed pseudo-random scatter, so the digester looks the same on every visit.
+    const scatter = (n: number) => {
+      const v = Math.sin(n * 12.9898) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const PFB = Array.from({ length: pfChunks.count }, (_, i) => {
+      pfChunks.setColorAt(i, new THREE.Color(i % 3 ? "#6b4a26" : "#8a6a33"));
+      return { o: scatter(i + 1), y: 0.6 + scatter(i + 101) * (PFS - 0.6), z: (scatter(i + 201) - 0.5) * (PFW - 1.2) };
+    });
+    const PFG = Array.from({ length: pfGas.count }, (_, i) => ({
+      o: scatter(i + 301), x: (scatter(i + 401) - 0.5) * (PFL - 1.5), z: (scatter(i + 501) - 0.5) * (PFW - 1.2),
+    }));
+    const pfPose = new THREE.Object3D();
 
     /* 2 Upgrading */
     const U1 = 5.5, U2 = 9.5, U3 = 11.6;
@@ -1945,8 +2034,26 @@ export function PlantWorld({
       MS_GROUP.visible = isMS;
       MB_GROUP.visible = !isMS;
 
+      prcT.visible = PF.visible;
+      along(prcD, PRC, tt, 0.12, PF.visible);
       if (PF.visible) {
         PFP.forEach((g) => (g.rotation.z -= dt * 0.45));
+        PFB.forEach((b, i) => {
+          const q = (b.o + tt * 0.025) % 1;
+          pfPose.position.set(-PFL / 2 + 0.5 + q * (PFL - 1), b.y + 0.08 * Math.sin(tt * 2 + b.o * 9), b.z);
+          pfPose.updateMatrix();
+          pfChunks.setMatrixAt(i, pfPose.matrix);
+        });
+        pfChunks.instanceMatrix.needsUpdate = true;
+        PFG.forEach((b, i) => {
+          const q = (b.o + tt * 0.3) % 1;
+          pfPose.position.set(b.x, 0.6 + q * (PFH - 0.2), b.z);
+          pfPose.scale.setScalar(q < 0.95 ? 1 : 0);
+          pfPose.updateMatrix();
+          pfGas.setMatrixAt(i, pfPose.matrix);
+        });
+        pfPose.scale.setScalar(1);
+        pfGas.instanceMatrix.needsUpdate = true;
       }
 
       const g = ss(clamp((p - 0.14) / 0.1)),
@@ -2345,8 +2452,11 @@ export function PlantWorld({
         <SceneLabel position={[-5.8, 6.9, 4.6]} className="plantCallout wideCallout" text="Raj MudX digester" />
       </>}
       {stage === 1 && digType === "pfr" && <>
-        <SceneLabel position={[-10, 8, 2.4]} className="plantCallout" text="Plug flow digester" />
+        <SceneLabel position={[-10, 8, 2.4]} className="plantCallout wideCallout" text="Option · Plug flow digester (PFR) · Dry digestion" />
         <SceneLabel position={[-11.7, 3.7, 4]} className="plantCallout" text="4 transverse paddle agitators" />
+        <SceneLabel position={[-8, 0.9, 4.1]} className="plantCallout" text="Digestate <2% recirculation" />
+        <SceneLabel position={[-19.5, 7.8, -4.4]} className="plantCallout" text="Feed end" />
+        <SceneLabel position={[-1.4, 2, 1.2]} className="plantCallout" text="Outlet end" />
       </>}
       {stage === 7 && overviewLabels.map(([text, position]) =>
         <SceneLabel key={text} position={position} className="plantCallout wideCallout" text={text} />)}
