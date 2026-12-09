@@ -6,13 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "models": "sculta eval --scene --strict --out public/models/forage-trailer.glb scripts/forage-trailer.sculta"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.12.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
-    "@react-three/postprocessing": "^3.2.2",
     "@types/leaflet": "^1.9.23",
     "@types/three": "^0.187.0",
     "animejs": "^5.0.0",
@@ -20,7 +20,6 @@
     "leaflet": "^1.9.4",
     "lenis": "^1.3.30",
     "next": "16.5.0",
-    "postprocessing": "^6.39.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "^0.187.0"

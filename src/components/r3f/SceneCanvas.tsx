@@ -1,7 +1,6 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
 import { ACESFilmicToneMapping, Frustum, Group, Matrix4, Sprite, SRGBColorSpace } from "three";
 import { isLiteDevice, scenePixelRatio } from "@/lib/sceneMath";
 import { Suspense, useLayoutEffect, useRef, type ComponentProps } from "react";
@@ -45,10 +44,13 @@ function RenderScene({ onReadyChange, onFailure }: FrameCallbacks) {
           invalidate();
         }
       };
+      // Never let a slow or stalled async compile keep the scene hidden.
+      const fallback = window.setTimeout(resume, 2500);
+      const done = () => { clearTimeout(fallback); resume(); };
       try {
-        void gl.compileAsync(visible, camera, scene).then(resume, resume);
+        void gl.compileAsync(visible, camera, scene).then(done, done);
       } catch {
-        resume();
+        done();
       }
     }
     if (compilation.current === "pending") return;
@@ -57,9 +59,9 @@ function RenderScene({ onReadyChange, onFailure }: FrameCallbacks) {
       gl.shadowMap.needsUpdate = true;
       shadowElapsed.current = 0;
     }
-    if (isLiteDevice()) {
-      gl.render(scene, camera);
-    }
+    // Render directly on every device. A post-processing composer here rendered a
+    // black canvas in Safari (and any browser without KHR_parallel_shader_compile).
+    gl.render(scene, camera);
     if (nextFrame.current === null) {
       nextFrame.current = requestAnimationFrame(() => {
         if (!gl.getContext().isContextLost()) onReadyChange(true);
@@ -117,17 +119,6 @@ export default function SceneCanvas({ children, onCreated, onReadyChange, onFail
     <Suspense fallback={null}>
       {children}
       <RenderScene onReadyChange={onReadyChange} onFailure={onFailure} />
-      {!lite && (
-        <EffectComposer multisampling={2} enableNormalPass={false}>
-          <Bloom
-            intensity={0.28}
-            luminanceThreshold={0.9}
-            luminanceSmoothing={0.28}
-            mipmapBlur
-          />
-          <Vignette offset={0.34} darkness={0.34} />
-        </EffectComposer>
-      )}
     </Suspense>
   </Canvas>;
 }
